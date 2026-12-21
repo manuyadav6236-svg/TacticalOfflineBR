@@ -182,6 +182,7 @@ namespace TacticalBR.Tactical
 
             _airstrikePending = true;
             _airstrikeTimer = airstrikeDelaySeconds;
+            GameEvents.RaiseSound(new SoundEvent(SoundType.AirstrikeSiren, _airstrikeTargetPos, 180f, transform.root));
             OnAirstrikeWarning?.Invoke(_airstrikeTargetPos);
             OnStreakTriggered?.Invoke(ScorestreakType.PrecisionAirstrike);
             return true;

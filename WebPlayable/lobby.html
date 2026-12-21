@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>TacticalOfflineBR — Loading Screen & Hero Lobby</title>
+<style>
+  :root {
+    --bg: #070b12;
+    --panel: rgba(12, 18, 28, 0.78);
+    --panel-border: rgba(245, 158, 11, 0.34);
+    --amber: #f59e0b;
+    --gold: #fbbf24;
+    --orange: #ff5c00;
+    --orange-glow: rgba(255, 92, 0, 0.55);
+    --cyan: #38bdf8;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  .screen { position: fixed; inset: 0; width: 100%; height: 100%; transition: opacity 0.45s ease; }
+  .screen.hidden { opacity: 0; pointer-events: none; }
+
+  /* ===== 1. BGMI-STYLE LOADING SCREEN ===== */
+  #loadingScreen { z-index: 20; background: #0d0a08; }
+  #loadCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .load-logo {
+    position: absolute; top: max(18px, env(safe-area-inset-top)); left: max(22px, env(safe-area-inset-left));
+    z-index: 2;
+  }
+  .load-logo h1 {
+    margin: 0; font-size: clamp(26px, 4.4vw, 48px); font-weight: 900; letter-spacing: 0.08em;
+    text-transform: uppercase; line-height: 0.96;
+    background: linear-gradient(180deg, #fef3c7 0%, #f59e0b 55%, #b45309 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 14px rgba(0,0,0,0.85));
+  }
+  .load-logo span {
+    display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 800;
+    letter-spacing: 0.24em; color: #fde68a; opacity: 0.9;
+  }
+  .offline-badge {
+    position: absolute; top: max(18px, env(safe-area-inset-top)); right: max(22px, env(safe-area-inset-right));
+    display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 99px;
+    background: rgba(12, 16, 24, 0.78); border: 1px solid rgba(245, 158, 11, 0.55);
+    font-size: 11px; font-weight: 800; letter-spacing: 0.1em; color: #fde68a;
+    backdrop-filter: blur(6px);
+  }
+  .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #fbbf24;
+    box-shadow: 0 0 10px #fbbf24; animation: pulse 1.4s infinite ease-in-out;
+  }
+  @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.55; } }
+
+  .load-bottom {
+    position: absolute; left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-direction: column; gap: 10px;
+  }
+  .load-meta { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .tip-card {
+    max-width: min(460px, 72vw); padding: 9px 13px; border-radius: 10px;
+    background: rgba(8, 11, 18, 0.76); border-left: 3px solid var(--amber);
+    backdrop-filter: blur(5px);
+  }
+  .tip-card small { display: block; font-size: 9px; font-weight: 900; letter-spacing: 0.16em; color: var(--gold); }
+  .tip-card div { font-size: 12px; color: #e2e8f0; margin-top: 2px; line-height: 1.35; }
+  .load-status { text-align: right; font-size: 12px; font-weight: 800; color: #fef3c7; text-shadow: 0 2px 6px rgba(0,0,0,0.85); }
+  .load-status b { font-size: 18px; color: var(--gold); margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .progress-track {
+    width: 100%; height: 8px; border-radius: 99px; overflow: hidden;
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(251, 191, 36, 0.35);
+    box-shadow: 0 0 18px rgba(0,0,0,0.6);
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #b45309, #f59e0b 55%, #fde047 100%);
+    box-shadow: 0 0 16px rgba(251, 191, 36, 0.85);
+    transition: width 0.08s linear;
+  }
+
+  /* ===== 2. FREE FIRE-STYLE HERO MAIN LOBBY ===== */
+  #lobbyScreen {
+    z-index: 10;
+    background: radial-gradient(circle at 50% 42%, #1b283f 0%, #0d1524 52%, #05080f 100%);
+  }
+  #heroCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  .glass {
+    background: var(--panel); border: 1px solid rgba(255,255,255,0.16);
+    backdrop-filter: blur(8px); box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+  }
+  .glass-amber { border-color: var(--panel-border); }
+
+  /* Top Bar */
+  .top-bar {
+    position: absolute; top: max(10px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; z-index: 4;
+    pointer-events: none;
+  }
+  .top-left, .top-right { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+  .profile-pill {
+    display: flex; align-items: center; gap: 9px; padding: 4px 12px 4px 4px; border-radius: 99px;
+  }
+  .avatar-ring { position: relative; width: 38px; height: 38px; display: grid; place-items: center; flex-shrink: 0; }
+  .avatar-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .avatar-core {
+    width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(135deg, #f59e0b, #ea580c); font-size: 13px; font-weight: 900;
+  }
+  .profile-info { line-height: 1.15; }
+  .profile-info b { font-size: 12px; display: block; }
+  .profile-info small { font-size: 10px; color: var(--gold); font-weight: 700; }
+
+  .curr-pill {
+    display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 99px;
+    font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+  }
+  .save-badge {
+    display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 99px;
+    font-size: 10px; font-weight: 800; color: #6ee7b7; border-color: rgba(52,211,153,0.45);
+  }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    color: #f8fafc; font-size: 15px; cursor: pointer;
+  }
+  .icon-btn:active, .rail-btn:active, .bottom-btn:active { transform: scale(0.94); }
+
+  /* Left Vertical Rail */
+  .left-rail {
+    position: absolute; left: max(12px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 7px; z-index: 4;
+  }
+  .rail-btn {
+    width: 98px; padding: 8px 10px; border-radius: 10px; color: #e2e8f0; cursor: pointer;
+    display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800;
+    letter-spacing: 0.04em; text-transform: uppercase; transition: all 0.15s;
+  }
+  .rail-btn.active {
+    background: linear-gradient(90deg, rgba(245,158,11,0.34), rgba(12,18,28,0.85));
+    border-color: var(--gold); color: #fff;
+  }
+  .rail-btn span.ico { font-size: 15px; width: 18px; text-align: center; }
+
+  /* Right Rail (Mode + Map + START) */
+  .right-rail {
+    position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(56px, calc(env(safe-area-inset-bottom) + 46px));
+    display: flex; flex-direction: column; align-items: flex-end; gap: 9px; z-index: 4;
+    width: min(240px, 46vw);
+  }
+  .mode-card {
+    width: 100%; border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .mode-head { display: flex; justify-content: space-between; align-items: center; }
+  .mode-head b { font-size: 12px; letter-spacing: 0.04em; color: #fff; }
+  .mode-head small { font-size: 10px; color: var(--cyan); font-weight: 800; }
+  .seg-row { display: flex; gap: 4px; }
+  .seg-btn {
+    flex: 1; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05);
+    color: #cbd5e1; font-size: 10px; font-weight: 800; padding: 5px 4px; border-radius: 6px; cursor: pointer;
+  }
+  .seg-btn.active { background: rgba(245,158,11,0.28); border-color: var(--gold); color: #fef08a; }
+  .map-thumb {
+    width: 100%; height: 64px; border-radius: 9px; position: relative; overflow: hidden; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: linear-gradient(135deg, #1e293b 0%, #334155 45%, #166534 100%);
+    display: flex; flex-direction: column; justify-content: flex-end; padding: 6px 8px;
+  }
+  .map-thumb::before {
+    content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.04) 10px, rgba(255,255,255,0.04) 11px);
+  }
+  .map-thumb b { position: relative; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .map-thumb small { position: relative; font-size: 9px; color: var(--gold); font-weight: 800; }
+
+  .start-btn {
+    width: 100%; height: 52px; border: 2px solid #fef08a; border-radius: 12px; cursor: pointer;
+    background: linear-gradient(135deg, #ff7a00 0%, #ff4500 60%, #dc2626 100%);
+    color: #fff; font-size: 20px; font-weight: 900; letter-spacing: 0.14em;
+    box-shadow: 0 0 26px var(--orange-glow), inset 0 2px 0 rgba(255,255,255,0.35);
+    transition: transform 0.12s;
+  }
+  .start-btn:active { transform: scale(0.96); }
+
+  /* Center Pedestal Tag */
+  .hero-tag {
+    position: absolute; bottom: max(56px, calc(env(safe-area-inset-bottom) + 46px)); left: 50%; transform: translateX(-50%);
+    padding: 5px 14px; border-radius: 99px; font-size: 11px; font-weight: 800;
+    letter-spacing: 0.08em; color: #fde68a; pointer-events: none; z-index: 3; white-space: nowrap;
+  }
+
+  /* Bottom Bar */
+  .bottom-bar {
+    position: absolute; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; z-index: 4;
+  }
+  .bottom-btn {
+    padding: 7px 13px; border-radius: 9px; font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+    color: #f8fafc; cursor: pointer; display: flex; align-items: center; gap: 5px;
+  }
+
+  /* Drawer / Modal */
+  .overlay-modal {
+    position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+    background: rgba(3, 6, 12, 0.72); backdrop-filter: blur(5px); padding: 16px;
+  }
+  .overlay-modal.hidden { display: none; }
+  .modal-card {
+    width: min(410px, 100%); border-radius: 16px; padding: 18px 20px;
+    border: 1.5px solid var(--panel-border); background: rgba(12, 18, 28, 0.96);
+    box-shadow: 0 18px 50px rgba(0,0,0,0.65);
+  }
+  .modal-card h2 { margin: 0 0 8px; font-size: 17px; letter-spacing: 0.08em; color: var(--gold); text-transform: uppercase; }
+  .modal-card p { margin: 4px 0 12px; font-size: 12px; color: #cbd5e1; line-height: 1.45; }
+  .modal-close {
+    width: 100%; padding: 9px; border-radius: 9px; border: 1px solid var(--gold);
+    background: rgba(245,158,11,0.22); color: #fff; font-weight: 800; cursor: pointer; margin-top: 10px;
+  }
+  .countdown-num {
+    font-size: 72px; font-weight: 900; color: var(--gold); text-align: center;
+    text-shadow: 0 0 36px rgba(251,191,36,0.75); line-height: 1;
+  }
+  @media (max-width: 680px) {
+    .save-badge span { display: none; }
+    .rail-btn { width: 44px; justify-content: center; padding: 9px 6px; }
+    .rail-btn .lbl { display: none; }
+    .right-rail { width: 188px; }
+    .start-btn { height: 46px; font-size: 17px; }
+    .bottom-btn { font-size: 10px; padding: 6px 9px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 1. BGMI-STYLE OFFLINE LOADING SCREEN ===== -->
+<section class="screen" id="loadingScreen">
+  <canvas id="loadCanvas"></canvas>
+  <div class="load-logo">
+    <h1>TACTICAL BR</h1>
+    <span>OFFLINE COMMAND EDITION</span>
+  </div>
+  <div class="offline-badge"><span class="pulse-dot"></span> OFFLINE MODE</div>
+
+  <div class="load-bottom">
+    <div class="load-meta">
+      <div class="tip-card">
+        <small>SURVIVAL TIP</small>
+        <div id="tipText">Deploy a Gloo Wall energy shield instantly during open-field fights to block gunfire and heal safely.</div>
+      </div>
+      <div class="load-status">
+        <span id="loadPhase">Loading Map &amp; Bot AI...</span><b id="loadPct">0%</b>
+      </div>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="loadFill"></div></div>
+  </div>
+</section>
+
+<!-- ===== 2. FREE FIRE-STYLE HERO MAIN LOBBY ===== -->
+<section class="screen hidden" id="lobbyScreen">
+  <canvas id="heroCanvas"></canvas>
+
+  <header class="top-bar">
+    <div class="top-left">
+      <div class="profile-pill glass glass-amber">
+        <div class="avatar-ring">
+          <svg viewBox="0 0 36 36">
+            <circle cx="18" cy="18" r="16" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="2.5"/>
+            <circle cx="18" cy="18" r="16" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="100.5" stroke-dashoffset="26"/>
+          </svg>
+          <div class="avatar-core">G</div>
+        </div>
+        <div class="profile-info"><b>GHOST_UNIT</b><small>LVL 18 · 74% XP</small></div>
+      </div>
+      <div class="curr-pill glass">🪙 <span id="coinVal">14,850</span></div>
+      <div class="curr-pill glass">💎 <span id="gemVal">420</span></div>
+    </div>
+    <div class="top-right">
+      <div class="save-badge glass">✓ <span>No Internet Required · Saved</span></div>
+      <button class="icon-btn glass" id="replayLoadBtn" title="Replay Loading Screen">↺</button>
+      <button class="icon-btn glass" id="mailBtn" title="Local Notices">✉</button>
+      <button class="icon-btn glass" id="cfgBtn" title="Settings">⚙</button>
+    </div>
+  </header>
+
+  <nav class="left-rail">
+    <button class="rail-btn glass active" data-tab="character"><span class="ico">🪖</span><span class="lbl">Character</span></button>
+    <button class="rail-btn glass" data-tab="vault"><span class="ico">🎒</span><span class="lbl">Vault</span></button>
+    <button class="rail-btn glass" data-tab="armory"><span class="ico">🔫</span><span class="lbl">Armory</span></button>
+    <button class="rail-btn glass" data-tab="loadout"><span class="ico">🧩</span><span class="lbl">Loadout</span></button>
+    <button class="rail-btn glass" data-tab="training"><span class="ico">🎯</span><span class="lbl">Training</span></button>
+  </nav>
+
+  <div class="hero-tag glass glass-amber" id="heroTag">SHADOW OPS · M4-TAC (EPIC) · DRAG TO ROTATE 360°</div>
+
+  <aside class="right-rail">
+    <div class="mode-card glass glass-amber">
+      <div class="mode-head">
+        <b id="modeTitle">SOLO vs BOTS</b>
+        <small id="botCountTag">12 BOTS</small>
+      </div>
+      <div class="seg-row">
+        <button class="seg-btn active" data-mode="SOLO vs BOTS">SOLO</button>
+        <button class="seg-btn" data-mode="SQUAD vs BOTS">SQUAD</button>
+      </div>
+      <div class="seg-row">
+        <button class="seg-btn" data-diff="EASY">EASY</button>
+        <button class="seg-btn active" data-diff="NORMAL">NORMAL</button>
+        <button class="seg-btn" data-diff="HARD">HARD</button>
+      </div>
+      <div class="map-thumb" id="mapDrawerBtn">
+        <b id="mapName">ERANGEL RIDGE 2×2</b>
+        <small>TAP TO CHANGE MAP &amp; BOT COUNT ▾</small>
+      </div>
+    </div>
+    <button class="start-btn" id="startBtn">START</button>
+  </aside>
+
+  <footer class="bottom-bar">
+    <button class="bottom-btn glass" id="statsBtn">📊 STATS</button>
+    <button class="bottom-btn glass" id="achBtn">🏆 ACHIEVEMENTS</button>
+    <button class="bottom-btn glass glass-amber" id="rewardBtn">🎁 DAILY REWARD</button>
+  </footer>
+</section>
+
+<!-- Drawer / Info Modal -->
+<div class="overlay-modal hidden" id="infoModal">
+  <div class="modal-card">
+    <h2 id="modalTitle">INFO</h2>
+    <div id="modalBody"></div>
+    <button class="modal-close" id="modalCloseBtn">CLOSE</button>
+  </div>
+</div>
+
+<!-- Instant 3-2-1 Launch Countdown -->
+<div class="overlay-modal hidden" id="launchModal">
+  <div class="modal-card" style="text-align:center">
+    <h2 id="launchSub">PREPARING OFFLINE DROP...</h2>
+    <div class="countdown-num" id="countNum">3</div>
+    <p id="launchMeta">SOLO vs BOTS · NORMAL · 12 BOTS</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const TIPS = [
+    'Deploy a Gloo Wall energy shield instantly during open-field fights to block gunfire and heal safely.',
+    'Tap Jump during a Sprint-Slide to execute a Slide-Cancel and keep full tactical speed.',
+    'Use Peek & Lean (Q / E) behind walls so only your shoulder and optic are exposed.',
+    'Call UAV Scan ($400) before rotating into the final Blue Zone circle.',
+    'Level 3 Helmets and Vests reduce incoming damage by 55% until durability cracks.'
+  ];
+
+  const OPERATORS = [
+    { name: 'SHADOW OPS', armor: [0.16, 0.21, 0.28], accent: [0.96, 0.62, 0.04], visor: [0.22, 0.74, 0.97] },
+    { name: 'DESERT GHOST', armor: [0.46, 0.39, 0.28], accent: [0.98, 0.80, 0.14], visor: [0.98, 0.45, 0.12] },
+    { name: 'CYBER VANGUARD', armor: [0.18, 0.16, 0.32], accent: [0.94, 0.25, 0.45], visor: [0.20, 0.94, 0.72] }
+  ];
+  const WEAPON_SKINS = [
+    { name: 'M4-TAC (EPIC)', col: [0.66, 0.33, 0.97] },
+    { name: 'AK-41 (RARE)', col: [0.22, 0.74, 0.97] },
+    { name: 'AWM-X (GOLD)', col: [0.98, 0.75, 0.14] },
+    { name: 'HYPERION-V (MYTHIC)', col: [0.96, 0.25, 0.37] }
+  ];
+  const MAPS = ['ERANGEL RIDGE 2×2', 'CITY SECTOR', 'MILITARY BASE', 'PORT DOCKS'];
+
+  let state = {
+    opIdx: 0, wepIdx: 0, mode: 'SOLO vs BOTS', diff: 'NORMAL',
+    mapIdx: 0, botCount: 12, coins: 14850, gems: 420, dailyClaimed: false
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem('tbr_lobby_save') || 'null');
+    if (saved) Object.assign(state, saved);
+  } catch {}
+  const saveState = () => { try { localStorage.setItem('tbr_lobby_save', JSON.stringify(state)); } catch {} };
+
+  function updateUI() {
+    document.getElementById('coinVal').textContent = state.coins.toLocaleString();
+    document.getElementById('gemVal').textContent = state.gems.toLocaleString();
+    document.getElementById('modeTitle').textContent = state.mode;
+    document.getElementById('botCountTag').textContent = `${state.botCount} BOTS · ${state.diff}`;
+    document.getElementById('mapName').textContent = MAPS[state.mapIdx];
+    document.getElementById('heroTag').textContent = `${OPERATORS[state.opIdx].name} · ${WEAPON_SKINS[state.wepIdx].name} · DRAG TO ROTATE 360°`;
+  }
+  updateUI();
+
+  // ===== 1. BGMI-STYLE SUNSET LOADING SCENE (Canvas 2D Key Art) =====
+  const loadCanvas = document.getElementById('loadCanvas');
+  const lctx = loadCanvas.getContext('2d');
+  let loadProg = 0, tipIdx = 0, loadDone = false, loadAnimT = 0;
+
+  function drawLoadingArt(t) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.floor(window.innerWidth * dpr), h = Math.floor(window.innerHeight * dpr);
+    if (loadCanvas.width !== w || loadCanvas.height !== h) { loadCanvas.width = w; loadCanvas.height = h; }
+
+    // Golden-hour warzone sky
+    const sky = lctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#121824');
+    sky.addColorStop(0.38, '#3b241d');
+    sky.addColorStop(0.68, '#b45309');
+    sky.addColorStop(0.86, '#f59e0b');
+    sky.addColorStop(1, '#1c120d');
+    lctx.fillStyle = sky; lctx.fillRect(0, 0, w, h);
+
+    // Sun glow disc
+    const sx = w * 0.56, sy = h * 0.54;
+    const sun = lctx.createRadialGradient(sx, sy, 10, sx, sy, h * 0.42);
+    sun.addColorStop(0, 'rgba(254, 243, 199, 0.92)');
+    sun.addColorStop(0.28, 'rgba(245, 158, 11, 0.48)');
+    sun.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    lctx.fillStyle = sun; lctx.fillRect(0, 0, w, h);
+
+    // Distant smoke plumes
+    for (let i = 0; i < 3; i++) {
+      const px = w * (0.24 + i * 0.25) + Math.sin(t * 0.4 + i) * 14 * dpr;
+      const g = lctx.createLinearGradient(px, h * 0.65, px + 40 * dpr, h * 0.2);
+      g.addColorStop(0, 'rgba(30, 20, 16, 0.55)');
+      g.addColorStop(1, 'rgba(30, 20, 16, 0)');
+      lctx.fillStyle = g;
+      lctx.beginPath();
+      lctx.moveTo(px - 18 * dpr, h * 0.72);
+      lctx.quadraticCurveTo(px + 20 * dpr, h * 0.42, px + 56 * dpr, h * 0.14);
+      lctx.lineTo(px + 92 * dpr, h * 0.14);
+      lctx.quadraticCurveTo(px + 38 * dpr, h * 0.45, px + 18 * dpr, h * 0.72);
+      lctx.fill();
+    }
+
+    // Distant helicopter silhouette
+    const hx = w * 0.76 + Math.sin(t * 0.7) * 18 * dpr, hy = h * 0.28 + Math.cos(t * 1.1) * 4 * dpr;
+    lctx.fillStyle = 'rgba(18, 14, 12, 0.85)';
+    lctx.fillRect(hx - 24 * dpr, hy - 5 * dpr, 40 * dpr, 10 * dpr);
+    lctx.fillRect(hx - 48 * dpr, hy - 2 * dpr, 28 * dpr, 3 * dpr);
+    const rotW = (28 + Math.sin(t * 40) * 18) * dpr;
+    lctx.fillRect(hx - rotW, hy - 11 * dpr, rotW * 2, 2.5 * dpr);
+
+    // Fog-layered mountain ridges
+    const drawRidge = (yBase, amp, col, seed) => {
+      lctx.fillStyle = col;
+      lctx.beginPath(); lctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += w / 28) {
+        const n = Math.sin(x * 0.004 + seed) * amp + Math.cos(x * 0.011 - seed) * amp * 0.4;
+        lctx.lineTo(x, yBase + n);
+      }
+      lctx.lineTo(w, h); lctx.closePath(); lctx.fill();
+    };
+    drawRidge(h * 0.66, 28 * dpr, 'rgba(54, 32, 22, 0.72)', 1.2);
+    drawRidge(h * 0.75, 22 * dpr, 'rgba(28, 19, 15, 0.88)', 3.4);
+
+    // Heroic tactical operator silhouette standing on central ridge
+    const ox = w * 0.50, oy = h * 0.78;
+    const s = Math.min(w, h) * 0.0022;
+    lctx.save();
+    lctx.translate(ox, oy);
+    lctx.scale(s, s);
+    // Warm golden rim aura
+    lctx.shadowColor = '#f59e0b'; lctx.shadowBlur = 22;
+    lctx.fillStyle = '#0c0d10';
+    // Legs
+    lctx.fillRect(-30, -52, 22, 62);
+    lctx.fillRect(10, -52, 22, 62);
+    // Armored Torso & Vest
+    lctx.beginPath(); lctx.moveTo(-42, -138); lctx.lineTo(42, -138); lctx.lineTo(34, -50); lctx.lineTo(-34, -50); lctx.closePath(); lctx.fill();
+    // Hooded Helmet
+    lctx.beginPath(); lctx.arc(0, -162, 24, 0, Math.PI * 2); lctx.fill();
+    // Assault rifle diagonal silhouette
+    lctx.save(); lctx.translate(-8, -108); lctx.rotate(-0.32);
+    lctx.fillRect(-68, -7, 155, 13); lctx.fillRect(-20, 4, 14, 24); lctx.fillRect(28, -14, 28, 8);
+    lctx.restore();
+    // Subtle glowing visor slit
+    lctx.shadowColor = '#38bdf8'; lctx.shadowBlur = 12;
+    lctx.fillStyle = '#38bdf8'; lctx.fillRect(-10, -165, 20, 4);
+    lctx.restore();
+
+    // Foreground ground ridge
+    drawRidge(h * 0.87, 14 * dpr, '#09090d', 5.8);
+
+    // Floating dust / ember particles
+    lctx.fillStyle = 'rgba(253, 224, 71, 0.72)';
+    for (let i = 0; i < 24; i++) {
+      const px = ((i * 197 + t * 28) % w);
+      const py = h - ((i * 89 + t * (16 + i % 7)) % (h * 0.65));
+      lctx.fillRect(px, py, 2.2 * dpr, 2.2 * dpr);
+    }
+  }
+
+  function startLoadingSequence() {
+    loadProg = 0; loadDone = false;
+    document.getElementById('loadingScreen').classList.remove('hidden');
+    document.getElementById('lobbyScreen').classList.add('hidden');
+  }
+
+  // ===== 2. FREE FIRE-STYLE 3D WEBGL HERO PEDESTAL =====
+  const heroCanvas = document.getElementById('heroCanvas');
+  const gl = heroCanvas.getContext('webgl', { antialias: true, alpha: true });
+  let heroYaw = 0.25, dragging = false, lastX = 0;
+  heroCanvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; });
+  window.addEventListener('pointermove', e => { if (dragging) { heroYaw += (e.clientX - lastX) * 0.01; lastX = e.clientX; } });
+  window.addEventListener('pointerup', () => { dragging = false; });
+
+  let glProg = null, boxVb = null, boxNb = null, loc = null;
+  if (gl) {
+    const VS = `attribute vec3 aPos,aNorm; uniform mat4 uProj,uView,uModel; varying vec3 vN;
+      void main(){ vN = mat3(uModel)*aNorm; gl_Position = uProj * uView * uModel * vec4(aPos,1.0); }`;
+    const FS = `precision mediump float; uniform vec4 uCol; uniform float uGlow; varying vec3 vN;
+      void main(){ vec3 n = normalize(vN); vec3 l = normalize(vec3(0.5,0.8,0.6));
+      float d = max(dot(n,l),0.0); float rim = pow(1.0 - max(n.z,0.0), 2.5)*0.35;
+      vec3 c = uCol.rgb * (uGlow > 0.5 ? 1.15 : (0.45 + d*0.65 + rim));
+      gl_FragColor = vec4(c, uCol.a); }`;
+    const sh = (t,s) => { const x=gl.createShader(t); gl.shaderSource(x,s); gl.compileShader(x); return x; };
+    glProg = gl.createProgram();
+    gl.attachShader(glProg, sh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(glProg, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(glProg); gl.useProgram(glProg);
+    loc = { aPos:gl.getAttribLocation(glProg,'aPos'), aNorm:gl.getAttribLocation(glProg,'aNorm'),
+            uProj:gl.getUniformLocation(glProg,'uProj'), uView:gl.getUniformLocation(glProg,'uView'),
+            uModel:gl.getUniformLocation(glProg,'uModel'), uCol:gl.getUniformLocation(glProg,'uCol'),
+            uGlow:gl.getUniformLocation(glProg,'uGlow') };
+    const p = [-0.5,-0.5,0.5,0.5,-0.5,0.5,0.5,0.5,0.5,-0.5,-0.5,0.5,0.5,0.5,0.5,-0.5,0.5,0.5,
+      0.5,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5,0.5,-0.5,0.5,-0.5,-0.5,-0.5,0.5,-0.5,0.5,0.5,-0.5,
+      0.5,-0.5,0.5,0.5,-0.5,-0.5,0.5,0.5,-0.5,0.5,-0.5,0.5,0.5,0.5,-0.5,0.5,0.5,0.5,
+      -0.5,-0.5,-0.5,-0.5,-0.5,0.5,-0.5,0.5,0.5,-0.5,-0.5,-0.5,-0.5,0.5,0.5,-0.5,0.5,-0.5,
+      -0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,-0.5,-0.5,0.5,0.5,0.5,0.5,-0.5,-0.5,0.5,-0.5,
+      -0.5,-0.5,-0.5,0.5,-0.5,-0.5,0.5,-0.5,0.5,-0.5,-0.5,-0.5,0.5,-0.5,0.5,-0.5,-0.5,0.5];
+    const n = [0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1, 0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,
+      1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0, -1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,
+      0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0, 0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0,0,-1,0];
+    boxVb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, boxVb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(p), gl.STATIC_DRAW);
+    boxNb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, boxNb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(n), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, boxNb); gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, boxVb); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+  }
+
+  function renderHero(t) {
+    if (!gl) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.floor(window.innerWidth * dpr), h = Math.floor(window.innerHeight * dpr);
+    if (heroCanvas.width !== w || heroCanvas.height !== h) { heroCanvas.width = w; heroCanvas.height = h; }
+    gl.viewport(0, 0, w, h); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const aspect = w / Math.max(1, h), f = 1 / Math.tan(0.36);
+    const proj = new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,-1.04,-1, 0,0,-0.4,0]);
+    const view = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-1.05,-4.35,1]);
+    gl.uniformMatrix4fv(loc.uProj, false, proj);
+    gl.uniformMatrix4fv(loc.uView, false, view);
+
+    const drawPart = (ox,oy,oz, sx,sy,sz, yaw, c, glow=0, a=1) => {
+      const cy = Math.cos(yaw), syw = Math.sin(yaw);
+      const rx = ox*cy + oz*syw, rz = -ox*syw + oz*cy;
+      const m = new Float32Array([cy*sx,0,-syw*sx,0, 0,sy,0,0, syw*sz,0,cy*sz,0, rx,oy,rz,1]);
+      gl.uniformMatrix4fv(loc.uModel, false, m);
+      gl.uniform4f(loc.uCol, c[0], c[1], c[2], a);
+      gl.uniform1f(loc.uGlow, glow);
+      gl.drawArrays(gl.TRIANGLES, 0, 36);
+    };
+
+    const op = OPERATORS[state.opIdx];
+    const wep = WEAPON_SKINS[state.wepIdx];
+    const breathe = Math.sin(t * 2.1) * 0.035;
+    const inspect = Math.sin(t * 1.1) * 0.06;
+    if (!dragging) heroYaw += 0.004;
+
+    // Glowing hexagonal/octagonal pedestal stack
+    drawPart(0, -0.08, 0, 2.1, 0.16, 2.1, t * 0.15, [0.09, 0.13, 0.20]);
+    drawPart(0, 0.01, 0, 1.85, 0.04, 1.85, -t * 0.25, [0.98, 0.62, 0.05], 1, 0.85);
+    drawPart(0, 0.04, 0, 1.45, 0.03, 1.45, t * 0.4, [0.22, 0.74, 0.97], 1, 0.75);
+
+    // Character legs
+    drawPart(-0.18, 0.48, 0, 0.24, 0.78, 0.26, heroYaw, [0.10, 0.12, 0.16]);
+    drawPart( 0.18, 0.48, 0, 0.24, 0.78, 0.26, heroYaw, [0.10, 0.12, 0.16]);
+    // Kneepads
+    drawPart(-0.18, 0.46, 0.14, 0.18, 0.16, 0.08, heroYaw, op.accent, 1);
+    drawPart( 0.18, 0.46, 0.14, 0.18, 0.16, 0.08, heroYaw, op.accent, 1);
+    // Tactical Vest / Torso
+    drawPart(0, 1.15 + breathe, 0, 0.64, 0.72, 0.34, heroYaw, op.armor);
+    drawPart(0, 1.24 + breathe, 0.18, 0.46, 0.42, 0.08, heroYaw, op.accent);
+    // Shoulders
+    drawPart(-0.44, 1.32 + breathe, 0, 0.24, 0.32, 0.28, heroYaw, op.armor);
+    drawPart( 0.44, 1.32 + breathe, 0, 0.24, 0.32, 0.28, heroYaw, op.armor);
+    // Arms
+    drawPart(-0.46, 0.98 + breathe, 0.08, 0.18, 0.48, 0.18, heroYaw, op.armor);
+    drawPart( 0.46, 1.02 + breathe, 0.16, 0.18, 0.46, 0.18, heroYaw, op.armor);
+    // Helmet + Glowing Tactical Visor
+    drawPart(0, 1.72 + breathe, 0, 0.36, 0.36, 0.36, heroYaw, op.armor);
+    drawPart(0, 1.73 + breathe, 0.19, 0.28, 0.09, 0.06, heroYaw, op.visor, 1);
+    // Weapon Showcase (idle inspect sway)
+    drawPart(0.32, 1.06 + breathe + inspect, 0.38, 0.12, 0.15, 0.98, heroYaw - 0.18, [0.12, 0.14, 0.18]);
+    drawPart(0.32, 1.14 + breathe + inspect, 0.38, 0.13, 0.05, 0.68, heroYaw - 0.18, wep.col, 1);
+  }
+
+  // ===== 3. UI INTERACTIONS =====
+  const infoModal = document.getElementById('infoModal');
+  function openModal(title, html) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').innerHTML = html;
+    infoModal.classList.remove('hidden');
+  }
+  document.getElementById('modalCloseBtn').onclick = () => infoModal.classList.add('hidden');
+  document.getElementById('replayLoadBtn').onclick = startLoadingSequence;
+
+  document.querySelectorAll('.rail-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.rail-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const tab = btn.dataset.tab;
+      if (tab === 'character') { state.opIdx = (state.opIdx + 1) % OPERATORS.length; saveState(); updateUI(); }
+      else if (tab === 'armory') { state.wepIdx = (state.wepIdx + 1) % WEAPON_SKINS.length; saveState(); updateUI(); }
+      else if (tab === 'vault') openModal('VAULT / INVENTORY', '<p>Unlocked Offline Gear: <b>Shadow Ops</b>, <b>Desert Ghost</b>, <b>Cyber Vanguard</b>, Level 3 Vest Skin, Gloo Shield (Neon Cyan).</p>');
+      else if (tab === 'loadout') openModal('GUNSMITH LOADOUT', `<p>Active Primary: <b>${WEAPON_SKINS[state.wepIdx].name}</b><br>Attachments: Red Dot · Compensator · Vertical Grip · Extended Mag · Tactical Stock.</p>`);
+      else if (tab === 'training') openModal('TRAINING GROUNDS', '<p>Offline recoil lab ready! Tap <b>START</b> to jump directly into the live 3D arena against bots.</p>');
+    };
+  });
+
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active'); state.mode = btn.dataset.mode; saveState(); updateUI();
+    };
+  });
+  document.querySelectorAll('[data-diff]').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('[data-diff]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active'); state.diff = btn.dataset.diff; saveState(); updateUI();
+    };
+  });
+
+  document.getElementById('mapDrawerBtn').onclick = () => {
+    openModal('OFFLINE MAP & BOT COUNT', `
+      <p>Choose arena sector &amp; offline bot density:</p>
+      <div class="seg-row" style="margin-bottom:8px">
+        ${MAPS.map((m,i) => `<button class="seg-btn ${i===state.mapIdx?'active':''}" onclick="window._setMap(${i})">${m.split(' ')[0]}</button>`).join('')}
+      </div>
+      <div class="seg-row">
+        ${[8,12,24,50,100].map(c => `<button class="seg-btn ${c===state.botCount?'active':''}" onclick="window._setBots(${c})">${c} BOTS</button>`).join('')}
+      </div>`);
+  };
+  window._setMap = i => { state.mapIdx = i; saveState(); updateUI(); infoModal.classList.add('hidden'); };
+  window._setBots = c => { state.botCount = c; saveState(); updateUI(); infoModal.classList.add('hidden'); };
+
+  document.getElementById('mailBtn').onclick = () => openModal('LOCAL NOTICES', '<p>• Offline Mode active — zero internet needed.<br>• HUD layout &amp; stats saved directly to device.<br>• Unity URP project synced on GitHub.</p>');
+  document.getElementById('cfgBtn').onclick = () => openModal('SETTINGS', '<p>• Graphics: <b>Balanced (60 FPS Target)</b><br>• Audio: <b>Procedural Synth Active</b><br>• Local Storage: <b>OK (Synced)</b></p>');
+  document.getElementById('statsBtn').onclick = () => openModal('LOCAL STATS', '<p>Matches Played: <b>14</b><br>Wins (Booyah): <b>5</b><br>Best Kills: <b>11</b><br>Headshot Rate: <b>38%</b></p>');
+  document.getElementById('achBtn').onclick = () => openModal('ACHIEVEMENTS', '<p>✓ First Drop (Unlocked)<br>✓ Gloo Master — Block 500 dmg (Unlocked)<br>○ Squad Wipe vs Hard Bots</p>');
+  document.getElementById('rewardBtn').onclick = () => {
+    if (state.dailyClaimed) { openModal('DAILY OFFLINE REWARD', '<p>Today\'s bonus already claimed! Come back tomorrow for more Coins &amp; Gems.</p>'); return; }
+    state.coins += 500; state.gems += 25; state.dailyClaimed = true; saveState(); updateUI();
+    openModal('REWARD CLAIMED!', '<p>Added <b>+500 Coins</b> and <b>+25 Gems</b> to your offline wallet!</p>');
+  };
+
+  document.getElementById('startBtn').onclick = () => {
+    const lm = document.getElementById('launchModal');
+    const num = document.getElementById('countNum');
+    document.getElementById('launchMeta').textContent = `${state.mode} · ${state.diff} · ${state.botCount} BOTS · ${MAPS[state.mapIdx]}`;
+    lm.classList.remove('hidden');
+    let c = 3; num.textContent = c;
+    const iv = setInterval(() => {
+      c--;
+      if (c > 0) { num.textContent = c; }
+      else {
+        clearInterval(iv);
+        num.textContent = 'GO!';
+        setTimeout(() => { window.location.href = 'index.html'; }, 350);
+      }
+    }, 650);
+  };
+
+  // Main Animation Loop
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) * 0.001);
+    last = now;
+    loadAnimT += dt;
+
+    if (!loadDone) {
+      loadProg = Math.min(100, loadProg + dt * 34);
+      const pct = Math.round(loadProg);
+      document.getElementById('loadPct').textContent = `${pct}%`;
+      document.getElementById('loadFill').style.width = `${loadProg}%`;
+      document.getElementById('loadPhase').textContent =
+        pct < 35 ? 'Loading Map & Terrain...' :
+        pct < 70 ? 'Loading Map & Bot AI...' :
+        pct < 98 ? 'Warming Object Pools & Audio...' : 'Offline Ready — Launching Lobby!';
+      if (Math.floor(loadAnimT / 2.2) !== tipIdx % TIPS.length) {
+        tipIdx = Math.floor(loadAnimT / 2.2) % TIPS.length;
+        document.getElementById('tipText').textContent = TIPS[tipIdx];
+      }
+      drawLoadingArt(loadAnimT);
+      if (loadProg >= 100) {
+        loadDone = true;
+        setTimeout(() => {
+          document.getElementById('loadingScreen').classList.add('hidden');
+          document.getElementById('lobbyScreen').classList.remove('hidden');
+        }, 380);
+      }
+    } else {
+      renderHero(loadAnimT);
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

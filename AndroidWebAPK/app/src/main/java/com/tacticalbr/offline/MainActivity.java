@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
         setContentView(webView);
         hideSystemBars();
 
-        webView.loadUrl("file:///android_asset/index.html");
+        webView.loadUrl("file:///android_asset/lobby.html");
     }
 
     @Override

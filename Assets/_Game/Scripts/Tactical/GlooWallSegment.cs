@@ -18,9 +18,12 @@ namespace TacticalBR.Tactical
 
         private float _currentHealth;
         private float _expireTimer;
+        private float _riseProgress;
+        private Vector3 _targetScale;
         private bool _isAlive;
         private MaterialPropertyBlock _propBlock;
         private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int DamageRatioId = Shader.PropertyToID("_DamageRatio");
 
         public bool IsAlive => _isAlive;
         public float CurrentHealth => _currentHealth;
@@ -41,9 +44,12 @@ namespace TacticalBR.Tactical
             maxHealth = overrideMaxHp > 0f ? overrideMaxHp : maxHealth;
             _currentHealth = maxHealth;
             _expireTimer = autoExpireSeconds;
+            _riseProgress = 0f;
+            _targetScale = transform.localScale;
             _isAlive = true;
 
             transform.SetPositionAndRotation(position, rotation);
+            transform.localScale = new Vector3(_targetScale.x, 0.05f, _targetScale.z);
             gameObject.SetActive(true);
             UpdateVisualTint();
         }
@@ -51,7 +57,13 @@ namespace TacticalBR.Tactical
         private void Update()
         {
             if (!_isAlive) return;
-            _expireTimer -= Time.deltaTime;
+            float dt = Time.deltaTime;
+            if (_riseProgress < 1f)
+            {
+                _riseProgress = Mathf.Min(1f, _riseProgress + dt * 6.5f);
+                transform.localScale = new Vector3(_targetScale.x, Mathf.Lerp(0.05f, _targetScale.y, _riseProgress), _targetScale.z);
+            }
+            _expireTimer -= dt;
             if (_expireTimer <= 0f)
                 Deplete();
         }
@@ -82,6 +94,7 @@ namespace TacticalBR.Tactical
             if (shieldRenderer == null || _propBlock == null) return;
             float ratio = maxHealth > 0.01f ? _currentHealth / maxHealth : 0f;
             _propBlock.SetColor(ColorId, Color.Lerp(damagedColor, intactColor, ratio));
+            _propBlock.SetFloat(DamageRatioId, 1f - ratio);
             shieldRenderer.SetPropertyBlock(_propBlock);
         }
     }

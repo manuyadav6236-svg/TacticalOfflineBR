@@ -56,18 +56,25 @@ namespace TacticalBR.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
+            // Golden-hour gritty BGMI lighting + procedural PBR materials (zero external assets)
             ConfigureLightingAndEnvironment();
+            Material groundMat = ProceduralPBRGenerator.CreatePBRMaterial(ProceduralMaterialType.MilitaryGrassDirt, 128);
+            Material concreteMat = ProceduralPBRGenerator.CreatePBRMaterial(ProceduralMaterialType.DistressedConcrete, 128);
+            Material camoMat = ProceduralPBRGenerator.CreatePBRMaterial(ProceduralMaterialType.TacticalCamo, 128);
+            Material gunmetalMat = ProceduralPBRGenerator.CreatePBRMaterial(ProceduralMaterialType.GunmetalSteel, 64);
 
-            // Greybox Arena Ground + Cover Walls
+            // Greybox Arena Ground + Distressed Concrete Cover Bunkers
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ground.name = "Arena_Ground";
             ground.transform.position = new Vector3(0f, -0.5f, 0f);
             ground.transform.localScale = new Vector3(120f, 1f, 120f);
+            Renderer gRend = ground.GetComponent<Renderer>();
+            if (gRend != null && groundMat != null) gRend.sharedMaterial = groundMat;
             ground.isStatic = true;
 
-            CreateCoverBlock("Cover_North", new Vector3(0f, 1.1f, 10f), new Vector3(6f, 2.2f, 0.8f));
-            CreateCoverBlock("Cover_East", new Vector3(9f, 1.1f, 4f), new Vector3(0.8f, 2.2f, 5f));
-            CreateCoverBlock("Cover_West", new Vector3(-9f, 1.1f, 6f), new Vector3(4.5f, 2.2f, 0.8f));
+            CreateCoverBlock("Cover_North", new Vector3(0f, 1.1f, 10f), new Vector3(6f, 2.2f, 0.8f), concreteMat);
+            CreateCoverBlock("Cover_East", new Vector3(9f, 1.1f, 4f), new Vector3(0.8f, 2.2f, 5f), concreteMat);
+            CreateCoverBlock("Cover_West", new Vector3(-9f, 1.1f, 6f), new Vector3(4.5f, 2.2f, 0.8f), concreteMat);
 
             // Core Services: Save, Optimizer, Procedural Audio & Pooled VFX
             GameObject saveGo = new GameObject("OfflineSaveManager");
@@ -111,8 +118,9 @@ namespace TacticalBR.EditorTools
             AbilityController abilityController = playerGo.AddComponent<AbilityController>();
             GlooWallDeployer glooDeployer = playerGo.AddComponent<GlooWallDeployer>();
             ScorestreakManager scorestreakManager = playerGo.AddComponent<ScorestreakManager>();
+            ThrowableSystem throwableSystem = playerGo.AddComponent<ThrowableSystem>();
 
-            // Camera Pivot + Mobile-Optimized Main Camera
+            // Camera Pivot + Mobile-Optimized Main Camera (TPP over-the-shoulder + FPP ADS)
             GameObject camPivot = new GameObject("CameraPivot");
             camPivot.transform.SetParent(playerGo.transform, false);
             camPivot.transform.localPosition = new Vector3(0f, 1.62f, 0f);
@@ -144,8 +152,15 @@ namespace TacticalBR.EditorTools
             SetObjectField(playerMove, "cameraPivot", camPivot.transform);
             SetObjectField(playerCamCtrl, "yawBodyTransform", playerGo.transform);
             SetObjectField(playerCamCtrl, "pitchCameraPivot", camPivot.transform);
+            SetObjectField(playerCamCtrl, "cameraTransform", camGo.transform);
             SetObjectField(playerCamCtrl, "weaponSystem", weaponSystem);
             SetObjectField(playerCamCtrl, "saveManager", saveManager);
+            SetObjectField(throwableSystem, "throwOrigin", camGo.transform);
+
+            // AirDrop with crimson-red smoke beacon
+            GameObject airDropGo = new GameObject("AirDrop_CrimsonSmoke");
+            AirDropController airDropCtrl = airDropGo.AddComponent<AirDropController>();
+            airDropCtrl.LaunchAirDrop(new Vector3(4f, 0f, 14f));
 
             SetObjectField(glooDeployer, "shieldPrefab", glooPrefab);
             SetObjectField(glooDeployer, "aimTransform", camGo.transform);
@@ -174,9 +189,10 @@ namespace TacticalBR.EditorTools
             SetObjectField(lootSystem, "gunsmithBuilder", gunsmith);
             SetObjectArrayField(lootSystem, "spawnPoints", spawnPoints);
 
-            // Drivable Vehicles (Jeep/SUV + Dirt Bike)
-            VehicleController jeep = CreateVehicle("Vehicle_JeepSUV", new Vector3(14f, 0.9f, 8f), new Vector3(2.2f, 1.4f, 4.2f), VehicleType.JeepSUV);
-            CreateVehicle("Vehicle_DirtBike", new Vector3(-14f, 0.8f, 8f), new Vector3(0.9f, 1.1f, 2.3f), VehicleType.DirtBike);
+            // Drivable Vehicles (UAZ Jeep/SUV + Buggy + Dirt Bike)
+            VehicleController jeep = CreateVehicle("Vehicle_UAZ_Jeep", new Vector3(14f, 0.9f, 8f), new Vector3(2.2f, 1.4f, 4.2f), VehicleType.JeepSUV, camoMat);
+            CreateVehicle("Vehicle_Buggy", new Vector3(22f, 0.85f, 12f), new Vector3(2.0f, 1.15f, 3.6f), VehicleType.Buggy, gunmetalMat);
+            CreateVehicle("Vehicle_DirtBike", new Vector3(-14f, 0.8f, 8f), new Vector3(0.9f, 1.1f, 2.3f), VehicleType.DirtBike, gunmetalMat);
 
             // Cargo Plane Drop Controller
             GameObject planeGo = new GameObject("CargoPlane_Placeholder");
@@ -208,7 +224,7 @@ namespace TacticalBR.EditorTools
             esGo.AddComponent<EventSystem>();
             esGo.AddComponent<StandaloneInputModule>();
 
-            BuildHudCanvas(saveManager, weaponSystem, playerMove, playerCamCtrl, abilityController, scorestreakManager, jeep, playerGo.transform);
+            BuildHudCanvas(saveManager, weaponSystem, playerMove, playerCamCtrl, abilityController, scorestreakManager, botManager, playerVitals, jeep, playerGo.transform);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             RegisterSceneInBuildSettings(ScenePath);
@@ -218,12 +234,14 @@ namespace TacticalBR.EditorTools
             Debug.Log("[TacticalBR] Polished smoke-test scene built & registered in Build Settings: " + ScenePath);
         }
 
-        private static VehicleController CreateVehicle(string name, Vector3 pos, Vector3 scale, VehicleType type)
+        private static VehicleController CreateVehicle(string name, Vector3 pos, Vector3 scale, VehicleType type, Material mat = null)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
             go.transform.position = pos;
             go.transform.localScale = scale;
+            Renderer vr = go.GetComponent<Renderer>();
+            if (vr != null && mat != null) vr.sharedMaterial = mat;
             Rigidbody rb = go.AddComponent<Rigidbody>();
             rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
 
@@ -247,23 +265,24 @@ namespace TacticalBR.EditorTools
 
         private static void ConfigureLightingAndEnvironment()
         {
-            GameObject sunGo = new GameObject("Directional Light");
+            // Golden-hour BGMI sunset lighting + warm dust haze
+            GameObject sunGo = new GameObject("Directional Light (Golden Hour)");
             Light sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.intensity = 1.15f;
-            sun.color = new Color(1.0f, 0.96f, 0.88f);
-            sun.shadows = LightShadows.Hard;
-            sunGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+            sun.intensity = 1.35f;
+            sun.color = new Color(1.0f, 0.80f, 0.56f);
+            sun.shadows = LightShadows.Soft;
+            sunGo.transform.rotation = Quaternion.Euler(22f, -42f, 0f);
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.58f, 0.72f, 0.88f);
-            RenderSettings.ambientEquatorColor = new Color(0.45f, 0.48f, 0.50f);
-            RenderSettings.ambientGroundColor = new Color(0.28f, 0.27f, 0.25f);
+            RenderSettings.ambientSkyColor = new Color(0.68f, 0.56f, 0.44f);
+            RenderSettings.ambientEquatorColor = new Color(0.48f, 0.39f, 0.32f);
+            RenderSettings.ambientGroundColor = new Color(0.24f, 0.21f, 0.17f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.62f, 0.76f, 0.90f);
-            RenderSettings.fogStartDistance = 120f;
-            RenderSettings.fogEndDistance = 380f;
+            RenderSettings.fogColor = new Color(0.76f, 0.62f, 0.46f);
+            RenderSettings.fogStartDistance = 65f;
+            RenderSettings.fogEndDistance = 280f;
         }
 
         private static void RegisterSceneInBuildSettings(string scenePath)
@@ -278,6 +297,8 @@ namespace TacticalBR.EditorTools
             PlayerCameraController playerCamCtrl,
             AbilityController abilityController,
             ScorestreakManager scorestreakManager,
+            BotManager botManager,
+            PlayerVitals playerVitals,
             VehicleController defaultVehicle,
             Transform listenerTransform)
         {
@@ -361,6 +382,14 @@ namespace TacticalBR.EditorTools
             SetObjectField(hudEditor, "movementController", playerMove);
             SetObjectField(hudEditor, "cameraController", playerCamCtrl);
             SetObjectArrayField(hudEditor, "managedElements", elements);
+
+            // BGMI Tactical HUD Controller (Compass, Alive, Kills, Weapon Box, Helmet/Vest, Hitmarker, Vignette)
+            BGMIHUDController bgmiHud = canvasGo.AddComponent<BGMIHUDController>();
+            SetObjectField(bgmiHud, "playerTransform", listenerTransform);
+            SetObjectField(bgmiHud, "playerVitals", playerVitals);
+            SetObjectField(bgmiHud, "weaponSystem", weaponSystem);
+            SetObjectField(bgmiHud, "botManager", botManager);
+            SetObjectField(bgmiHud, "scorestreakManager", scorestreakManager);
         }
 
         private static HUDDraggableElement CreateHudButton(RectTransform parent, string id, Vector2 normPos, Vector2 size, Color color)
@@ -401,12 +430,14 @@ namespace TacticalBR.EditorTools
             return ai;
         }
 
-        private static void CreateCoverBlock(string name, Vector3 pos, Vector3 scale)
+        private static void CreateCoverBlock(string name, Vector3 pos, Vector3 scale, Material mat = null)
         {
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
             go.transform.position = pos;
             go.transform.localScale = scale;
+            Renderer r = go.GetComponent<Renderer>();
+            if (r != null && mat != null) r.sharedMaterial = mat;
             go.isStatic = true;
         }
 

@@ -457,6 +457,10 @@ namespace TacticalBR.Combat
                 damageable.ApplyDamage(info);
                 GameEvents.RaiseHitConfirmed(damageable, info);
             }
+            else
+            {
+                GameEvents.RaiseVfx(new VfxEvent(VfxType.ImpactSpark, hit.point, hit.point, hit.normal));
+            }
 
             return true;
         }

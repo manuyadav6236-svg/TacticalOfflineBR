@@ -4,7 +4,15 @@ Zero-dependency offline 3D Tactical Battle Royale & Shooter combining **Free Fir
 
 ---
 
-## 1. Complete Connected Scripts (30 C# Files + 2 Custom Shaders)
+## 1. Complete Connected Scripts (34 C# Files + 2 Custom Shaders)
+
+### BGMI Overhaul Additions
+- `VFX/ProceduralPBRGenerator.cs` — Seamless procedural PBR albedo + normal maps (`MilitaryGrassDirt`, `DistressedConcrete`, `TacticalCamo`, `GunmetalSteel`, `Level3HelmetPolymer`)
+- `Tactical/AirDropController.cs` — Parachute supply drop + billowing crimson-red smoke column + Level 3 claim
+- `Tactical/ThrowableSystem.cs` — Frag Grenade, Molotov (lingering fire DoT), and Smoke Grenade
+- `UI/BGMIHUDController.cs` — Top compass (`N/NE/... 000°`), alive/kills, weapon box, Helmet/Vest bars, hitmarker X & blood damage vignette
+- `Player/PlayerCameraController.cs` — **3rd-Person (TPP) / ADS FPP** toggle, procedural scope sway, gyroscope & sensitivity sync
+- `WebPlayable/lobby.html` — Live BGMI-style sunset Loading Screen + Free Fire-style 3D Hero Lobby (`START → index.html`!)
 
 ### Core & Optimization
 - `Core/CombatInterfaces.cs` — `IDamageable`, `DamageInfo`, `SoundEvent`, `VfxEvent`, `GameEvents`

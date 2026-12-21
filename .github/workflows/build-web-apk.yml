@@ -41,9 +41,10 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Bundle offline 3D WebGL game into APK assets
+      - name: Bundle offline 3D WebGL lobby & game into APK assets
         run: |
           mkdir -p AndroidWebAPK/app/src/main/assets
+          cp WebPlayable/lobby.html AndroidWebAPK/app/src/main/assets/lobby.html
           cp WebPlayable/index.html AndroidWebAPK/app/src/main/assets/index.html
 
       - name: Build Debug APK

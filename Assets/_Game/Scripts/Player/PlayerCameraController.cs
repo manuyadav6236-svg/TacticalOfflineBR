@@ -24,12 +24,21 @@ namespace TacticalBR.Player
         [SerializeField] private float minPitch = -68f;
         [SerializeField] private float maxPitch = 62f;
 
+        [Header("3rd-Person (BGMI TPP) & Scope Sway")]
+        [SerializeField] private Transform cameraTransform;
+        [SerializeField] private bool thirdPersonMode = true;
+        [SerializeField] private Vector3 tppLocalOffset = new Vector3(0.55f, 0.25f, -3.1f);
+        [SerializeField] private float scopeSwayAmp = 0.08f;
+
         private float _pitch;
         private Vector2 _pendingLookDelta;
 
         public float GeneralSensitivity => generalSensitivity;
         public float AdsSensitivity => adsSensitivity;
         public bool GyroEnabled => gyroEnabled;
+        public bool IsThirdPerson => thirdPersonMode;
+
+        public void ToggleCameraPerspective() => thirdPersonMode = !thirdPersonMode;
 
         private void Awake()
         {
@@ -111,8 +120,17 @@ namespace TacticalBR.Player
 
             if (pitchCameraPivot != null)
             {
+                float swayX = (weaponSystem != null && weaponSystem.IsAds) ? Mathf.Sin(Time.time * 1.4f) * scopeSwayAmp : 0f;
+                float swayY = (weaponSystem != null && weaponSystem.IsAds) ? Mathf.Cos(Time.time * 0.9f) * scopeSwayAmp : 0f;
                 Vector3 e = pitchCameraPivot.localEulerAngles;
-                pitchCameraPivot.localEulerAngles = new Vector3(_pitch, e.y, e.z);
+                pitchCameraPivot.localEulerAngles = new Vector3(_pitch + swayX, e.y, e.z + swayY);
+            }
+
+            if (cameraTransform != null)
+            {
+                bool useTpp = thirdPersonMode && (weaponSystem == null || !weaponSystem.IsAds);
+                Vector3 targetLocal = useTpp ? tppLocalOffset : Vector3.zero;
+                cameraTransform.localPosition = Vector3.Lerp(cameraTransform.localPosition, targetLocal, Time.deltaTime * 12f);
             }
         }
     }

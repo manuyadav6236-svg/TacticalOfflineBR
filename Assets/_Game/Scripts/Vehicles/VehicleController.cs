@@ -8,7 +8,8 @@ namespace TacticalBR.Vehicles
     public enum VehicleType
     {
         JeepSUV = 0,
-        DirtBike = 1
+        Buggy = 1,
+        DirtBike = 2
     }
 
     /// <summary>
@@ -178,15 +179,16 @@ namespace TacticalBR.Vehicles
                 }
             }
 
-            // Exhaust smoke & low-HP engine smoke
-            if ((IsOccupied && Mathf.Abs(_throttleInput) > 0.1f) || HealthNormalized < 0.35f)
+            // Progressive engine damage VFX: white exhaust -> dark grey smoke -> fire!
+            if ((IsOccupied && Mathf.Abs(_throttleInput) > 0.1f) || HealthNormalized < 0.65f)
             {
                 _smokeTimer -= dt;
                 if (_smokeTimer <= 0f)
                 {
-                    _smokeTimer = HealthNormalized < 0.35f ? 0.16f : 0.35f;
+                    _smokeTimer = HealthNormalized < 0.30f ? 0.14f : (HealthNormalized < 0.65f ? 0.24f : 0.35f);
                     Vector3 pos = exhaustPoint != null ? exhaustPoint.position : transform.position - transform.forward * 1.8f;
-                    GameEvents.RaiseVfx(new VfxEvent(VfxType.VehicleSmoke, pos, pos, Vector3.up, HealthNormalized < 0.35f ? 1.8f : 0.9f));
+                    VfxType vt = HealthNormalized < 0.30f ? VfxType.VehicleFire : VfxType.VehicleSmoke;
+                    GameEvents.RaiseVfx(new VfxEvent(vt, pos, pos, Vector3.up, HealthNormalized < 0.30f ? 1.7f : 1.0f));
                 }
             }
         }
@@ -280,8 +282,9 @@ namespace TacticalBR.Vehicles
 
             if (IsOccupied) ExitVehicle();
 
-            GameEvents.RaiseVfx(new VfxEvent(VfxType.Explosion, transform.position, transform.position, Vector3.up, 1.6f));
-            GameEvents.RaiseSound(new SoundEvent(SoundType.Explosion, transform.position, 170f, transform));
+            GameEvents.RaiseVfx(new VfxEvent(VfxType.Explosion, transform.position, transform.position, Vector3.up, 1.8f));
+            GameEvents.RaiseVfx(new VfxEvent(VfxType.Shockwave, transform.position, transform.position, Vector3.up, 2.0f));
+            GameEvents.RaiseSound(new SoundEvent(SoundType.Explosion, transform.position, 175f, transform));
 
             int count = Physics.OverlapSphereNonAlloc(transform.position, explosionRadius, _blastBuffer, explosionTargetMask);
             for (int i = 0; i < count; i++)

@@ -1348,7 +1348,7 @@
     }
     gl.viewport(0, 0, w, h);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.clearColor(0.46, 0.69, 0.90, 1.0);
+    gl.clearColor(0.72, 0.56, 0.42, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     m4Perspective(tmpProj, player.fov * Math.PI / 180, w / Math.max(1, h), 0.12, 240);
@@ -1361,8 +1361,8 @@
 
     gl.uniformMatrix4fv(loc.uProj, false, tmpProj);
     gl.uniformMatrix4fv(loc.uView, false, tmpView);
-    gl.uniform3f(loc.uFogColor, 0.56, 0.74, 0.90);
-    gl.uniform1f(loc.uFogStart, 52); gl.uniform1f(loc.uFogEnd, 155);
+    gl.uniform3f(loc.uFogColor, 0.76, 0.60, 0.45);
+    gl.uniform1f(loc.uFogStart, 42); gl.uniform1f(loc.uFogEnd, 140);
 
     // Ground patches
     for (const f of floorPatches) drawBox(f.x, -0.25, f.z, f.w, 0.5, f.d, 0, f.c[0], f.c[1], f.c[2]);
@@ -1403,6 +1403,15 @@
 
     // Airstrike beacon
     if (airstrike) drawBox(airstrike.x, 18, airstrike.z, 1.2, 36, 1.2, 0, 1, 0.2, 0.2, 0.45, 1);
+
+    // Red Air Drop supply crate + towering crimson smoke column
+    const adPulse = Math.sin(performance.now() * 0.003) * 0.4;
+    drawBox(4, 0.7, 14, 1.8, 1.4, 1.8, 0.3, 0.82, 0.14, 0.14, 1);
+    for (let s = 0; s < 5; s++) {
+      const sy = 2.0 + s * 3.4 + ((performance.now() * 0.002 + s * 0.7) % 2.4);
+      const sz = 0.8 + s * 0.32;
+      drawBox(4 + Math.sin(sy * 0.4 + adPulse) * 0.5, sy, 14, sz, 1.8, sz, 0, 0.94, 0.16, 0.16, Math.max(0.12, 0.58 - s * 0.09), 1);
+    }
 
     // Shrinking Blue Zone Cylinder
     bindMesh(zoneMesh);

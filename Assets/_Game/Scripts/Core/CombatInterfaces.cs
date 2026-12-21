@@ -22,7 +22,9 @@ namespace TacticalBR.Core
         GlooDeploy = 7,
         GlooShatter = 8,
         TireScreech = 9,
-        UiClick = 10
+        UiClick = 10,
+        AirstrikeSiren = 11,
+        VehicleCrash = 12
     }
 
     public enum VfxType
@@ -36,7 +38,14 @@ namespace TacticalBR.Core
         GlooHit = 6,
         GlooShatter = 7,
         Explosion = 8,
-        VehicleSmoke = 9
+        VehicleSmoke = 9,
+        BulletHoleDecal = 10,
+        HitMist = 11,
+        Shockwave = 12,
+        RedSmoke = 13,
+        FireZone = 14,
+        SmokeScreen = 15,
+        VehicleFire = 16
     }
 
     public readonly struct DamageInfo

@@ -43,6 +43,8 @@ namespace TacticalBR.Audio
         private AudioClip _headshotPingClip;
         private AudioClip _killChimeClip;
         private AudioClip _uiClickClip;
+        private AudioClip _airstrikeSirenClip;
+        private AudioClip _vehicleCrashClip;
         private AudioClip _engineLoopClip;
         private AudioClip _zoneHumClip;
 
@@ -79,6 +81,8 @@ namespace TacticalBR.Audio
             _headshotPingClip = CreateToneSweep("SFX_HeadshotPing", 0.11f, 2200f, 2950f, 0.65f);
             _killChimeClip = CreateToneSweep("SFX_KillChime", 0.19f, 660f, 1320f, 0.55f);
             _uiClickClip = CreateToneSweep("SFX_UIClick", 0.04f, 1200f, 900f, 0.30f);
+            _airstrikeSirenClip = CreateToneSweep("SFX_AirstrikeSiren", 0.85f, 480f, 920f, 0.55f);
+            _vehicleCrashClip = CreateNoiseBurst("SFX_VehicleCrash", 0.28f, 8.5f, 85f, 0.80f);
             _engineLoopClip = CreateLoopTone("SFX_EngineLoop", 0.40f, 68f);
             _zoneHumClip = CreateLoopTone("SFX_ZoneHum", 0.55f, 112f);
         }
@@ -155,6 +159,8 @@ namespace TacticalBR.Audio
                 case SoundType.TireScreech: PlayClip(_tireScreechClip, 0.55f); break;
                 case SoundType.Explosion: PlayClip(_explosionClip, 0.95f); break;
                 case SoundType.UiClick: PlayClip(_uiClickClip, 0.45f); break;
+                case SoundType.AirstrikeSiren: PlayClip(_airstrikeSirenClip, 0.85f); break;
+                case SoundType.VehicleCrash: PlayClip(_vehicleCrashClip, 0.85f); break;
             }
         }
 
