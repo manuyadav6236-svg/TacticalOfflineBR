@@ -80,7 +80,7 @@ namespace TacticalBR.Combat
         public float fireRateRpm = 700f;
         public int magazineSize = 30;
         public float muzzleVelocity = 860f;
-        public float instantHitRange = 40f;
+        public float instantHitRange = 25f;
         public float maxRange = 350f;
         public float gravityDropFactor = 1.0f;
         public int pelletsPerShot = 1;

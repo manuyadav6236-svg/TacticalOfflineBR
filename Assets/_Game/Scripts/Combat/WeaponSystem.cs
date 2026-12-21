@@ -249,7 +249,15 @@ namespace TacticalBR.Combat
 
             if (_currentAmmoInMag <= 0)
             {
-                RequestReload();
+                if (_reserveAmmo <= 0)
+                {
+                    _nextFireTime = Time.time + 0.25f;
+                    GameEvents.RaiseSound(new SoundEvent(SoundType.EmptyClick, transform.position, 4f, transform.root));
+                }
+                else
+                {
+                    RequestReload();
+                }
                 return;
             }
 
@@ -295,6 +303,10 @@ namespace TacticalBR.Combat
             Vector3 origin = aimCameraTransform.position;
             Transform attackerRoot = transform.root;
 
+            Vector3 muzzlePos = _gunsmith.MuzzleSocket != null ? _gunsmith.MuzzleSocket.position : (origin + aimCameraTransform.forward * 0.55f);
+            GameEvents.RaiseVfx(new VfxEvent(VfxType.MuzzleFlash, muzzlePos, muzzlePos, aimCameraTransform.forward, 1f));
+            GameEvents.RaiseVfx(new VfxEvent(VfxType.ShellEject, muzzlePos - aimCameraTransform.forward * 0.25f, muzzlePos, aimCameraTransform.right, 1f));
+
             for (int p = 0; p < _stats.pelletsPerShot; p++)
             {
                 float spread = _recoil.ComputeSpreadDegrees(_stats, _isAds, isCrouched, isProne, isMoving);
@@ -304,8 +316,11 @@ namespace TacticalBR.Combat
                 if (ResolveHitscanSegment(origin, dir, _stats.instantHitRange, _stats.bodyDamage,
                     _stats.headshotMultiplier, _stats.limbMultiplier, attackerRoot, _stats.weaponId))
                 {
+                    GameEvents.RaiseVfx(new VfxEvent(VfxType.Tracer, muzzlePos, origin + dir * _stats.instantHitRange, dir));
                     continue;
                 }
+
+                GameEvents.RaiseVfx(new VfxEvent(VfxType.Tracer, muzzlePos, origin + dir * Mathf.Min(85f, _stats.maxRange), dir));
 
                 // Beyond instantHitRange, spawn zero-GC ballistic projectile with bullet drop (BGMI feel)
                 SpawnProjectile(
@@ -336,7 +351,8 @@ namespace TacticalBR.Combat
                 suppressed ? SoundType.SuppressedShot : SoundType.Gunshot,
                 origin,
                 radius,
-                source));
+                source,
+                _stats.weaponId));
         }
 
         private void SpawnProjectile(

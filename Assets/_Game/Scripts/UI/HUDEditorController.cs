@@ -33,6 +33,8 @@ namespace TacticalBR.UI
         [SerializeField] private OfflineSaveManager saveManager;
         [SerializeField] private WeaponSystem weaponSystem;
         [SerializeField] private PlayerMovementController movementController;
+        [SerializeField] private PlayerCameraController cameraController;
+        [SerializeField] private Slider sensitivitySlider;
 
         private HUDDraggableElement _selected;
         private LeftFireMode _leftFireMode = LeftFireMode.AlwaysOn;
@@ -50,6 +52,7 @@ namespace TacticalBR.UI
             if (saveManager == null) saveManager = OfflineSaveManager.Instance;
             if (weaponSystem == null) weaponSystem = GetComponentInParent<WeaponSystem>();
             if (movementController == null) movementController = GetComponentInParent<PlayerMovementController>();
+            if (cameraController == null) cameraController = GetComponentInParent<PlayerCameraController>();
 
             ConfigureSliderRanges();
             BindAllElements();
@@ -67,6 +70,7 @@ namespace TacticalBR.UI
             if (opacitySlider != null) { opacitySlider.minValue = 0.1f; opacitySlider.maxValue = 1.0f; opacitySlider.onValueChanged.AddListener(OnOpacitySliderChanged); }
             if (posXSlider != null) { posXSlider.minValue = 0.02f; posXSlider.maxValue = 0.98f; posXSlider.onValueChanged.AddListener(OnPosXSliderChanged); }
             if (posYSlider != null) { posYSlider.minValue = 0.02f; posYSlider.maxValue = 0.98f; posYSlider.onValueChanged.AddListener(OnPosYSliderChanged); }
+            if (sensitivitySlider != null) { sensitivitySlider.minValue = 0.3f; sensitivitySlider.maxValue = 2.5f; sensitivitySlider.onValueChanged.AddListener(OnSensitivitySliderChanged); }
         }
 
         private void BindAllElements()
@@ -232,6 +236,20 @@ namespace TacticalBR.UI
         {
             if (_suppressSliderCallbacks || _selected == null) return;
             _selected.SetNormPosition(new Vector2(_selected.NormPos.x, val), GetNormalizedSafeArea());
+        }
+
+        private void OnSensitivitySliderChanged(float val)
+        {
+            if (cameraController != null)
+                cameraController.SetSensitivity(val, val * 0.85f, val * 0.90f);
+
+            if (saveManager != null && saveManager.ActiveSettings != null)
+            {
+                saveManager.ActiveSettings.generalSensitivity = val;
+                saveManager.ActiveSettings.adsSensitivity = val * 0.85f;
+                saveManager.ActiveSettings.gyroSensitivity = val * 0.90f;
+                saveManager.SaveSettings(saveManager.ActiveSettings);
+            }
         }
 
         private static Rect GetNormalizedSafeArea()

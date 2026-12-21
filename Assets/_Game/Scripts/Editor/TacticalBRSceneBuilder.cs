@@ -9,18 +9,21 @@ using UnityEngine.UI;
 using TacticalBR.AI;
 using TacticalBR.Audio;
 using TacticalBR.Combat;
+using TacticalBR.Core;
 using TacticalBR.Loot;
 using TacticalBR.Match;
 using TacticalBR.Persistence;
 using TacticalBR.Player;
 using TacticalBR.Tactical;
 using TacticalBR.UI;
+using TacticalBR.Vehicles;
+using TacticalBR.VFX;
 
 namespace TacticalBR.EditorTools
 {
     /// <summary>
-    /// 1-click Unity Editor builder that generates sample ScriptableObjects, prefabs,
-    /// and a fully wired greybox smoke-test arena for TacticalOfflineBR (all core modules connected).
+    /// 1-click Unity Editor builder that generates sample ScriptableObjects, shader materials,
+    /// prefabs, and a fully wired SmokeTest_Arena.unity containing all polished TacticalOfflineBR systems.
     /// Menu: Tools -> TacticalBR -> Build Smoke-Test Scene
     /// </summary>
     public static class TacticalBRSceneBuilder
@@ -30,6 +33,8 @@ namespace TacticalBR.EditorTools
         private const string LootTablePath = "Assets/_Game/Config/LootTables/LootTable_Default.asset";
         private const string GlooPrefabPath = "Assets/_Game/Prefabs/Tactical/GlooWall_Sample.prefab";
         private const string LootPrefabPath = "Assets/_Game/Prefabs/Weapons/GroundLoot_Sample.prefab";
+        private const string ZoneMatPath = "Assets/_Game/Shaders/Mat_BlueZoneForcefield.mat";
+        private const string GlooMatPath = "Assets/_Game/Shaders/Mat_GlooEnergyShield.mat";
 
         [MenuItem("Tools/TacticalBR/Build Smoke-Test Scene")]
         public static void BuildSmokeTestScene()
@@ -39,18 +44,21 @@ namespace TacticalBR.EditorTools
             EnsureFolder("Assets/_Game/Prefabs/Tactical");
             EnsureFolder("Assets/_Game/Prefabs/Weapons");
             EnsureFolder("Assets/_Game/Scenes/Maps");
+            EnsureFolder("Assets/_Game/Shaders");
+
+            Material zoneMat = CreateOrLoadShaderMaterial(ZoneMatPath, "TacticalBR/BlueZoneForcefield", new Color(0.10f, 0.56f, 1f, 0.30f));
+            Material glooMat = CreateOrLoadShaderMaterial(GlooMatPath, "TacticalBR/GlooEnergyShield", new Color(0.18f, 0.80f, 1f, 0.72f));
 
             WeaponDataSO sampleWeapon = CreateOrLoadSampleWeapon();
-            GlooWallSegment glooPrefab = CreateOrLoadGlooPrefab();
+            GlooWallSegment glooPrefab = CreateOrLoadGlooPrefab(glooMat);
             GameObject lootPrefab = CreateOrLoadLootPrefab();
             LootTableSO lootTable = CreateOrLoadLootTable(sampleWeapon, lootPrefab);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Vibrant readable lighting (Free Fire style) + lightweight mobile fog
             ConfigureLightingAndEnvironment();
 
-            // Greybox Arena Ground + Cover Walls (for Peek & Lean + Slide-Cancel tests)
+            // Greybox Arena Ground + Cover Walls
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ground.name = "Arena_Ground";
             ground.transform.position = new Vector3(0f, -0.5f, 0f);
@@ -61,21 +69,31 @@ namespace TacticalBR.EditorTools
             CreateCoverBlock("Cover_East", new Vector3(9f, 1.1f, 4f), new Vector3(0.8f, 2.2f, 5f));
             CreateCoverBlock("Cover_West", new Vector3(-9f, 1.1f, 6f), new Vector3(4.5f, 2.2f, 0.8f));
 
-            // Offline Persistence & Procedural Audio Fallback (zero MP3 needed)
+            // Core Services: Save, Optimizer, Procedural Audio & Pooled VFX
             GameObject saveGo = new GameObject("OfflineSaveManager");
             OfflineSaveManager saveManager = saveGo.AddComponent<OfflineSaveManager>();
 
+            GameObject perfGo = new GameObject("MobilePerformanceOptimizer");
+            MobilePerformanceOptimizer perfOpt = perfGo.AddComponent<MobilePerformanceOptimizer>();
+            SetObjectField(perfOpt, "saveManager", saveManager);
+
             GameObject audioGo = new GameObject("ProceduralAudioManager");
             audioGo.AddComponent<AudioSource>();
-            audioGo.AddComponent<ProceduralAudioManager>();
+            ProceduralAudioManager audioMgr = audioGo.AddComponent<ProceduralAudioManager>();
+            SetObjectField(audioMgr, "saveManager", saveManager);
 
-            // ZoneController + Cylinder Placeholder
+            GameObject vfxGo = new GameObject("ProceduralVFXManager");
+            vfxGo.AddComponent<ProceduralVFXManager>();
+
+            // ZoneController + Forcefield Shader Cylinder
             GameObject zoneGo = new GameObject("ZoneController");
             ZoneController zoneController = zoneGo.AddComponent<ZoneController>();
             GameObject zoneVisual = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             zoneVisual.name = "BlueZone_Visual";
             Collider zoneCol = zoneVisual.GetComponent<Collider>();
             if (zoneCol != null) Object.DestroyImmediate(zoneCol);
+            Renderer zoneRend = zoneVisual.GetComponent<Renderer>();
+            if (zoneRend != null && zoneMat != null) zoneRend.sharedMaterial = zoneMat;
             SetObjectField(zoneController, "zoneCylinderVisual", zoneVisual.transform);
             SetFloatField(zoneController, "initialRadius", 55f);
 
@@ -88,6 +106,7 @@ namespace TacticalBR.EditorTools
 
             PlayerVitals playerVitals = playerGo.AddComponent<PlayerVitals>();
             PlayerMovementController playerMove = playerGo.AddComponent<PlayerMovementController>();
+            PlayerCameraController playerCamCtrl = playerGo.AddComponent<PlayerCameraController>();
             LootSpawnerAndAutoPickup lootSystem = playerGo.AddComponent<LootSpawnerAndAutoPickup>();
             AbilityController abilityController = playerGo.AddComponent<AbilityController>();
             GlooWallDeployer glooDeployer = playerGo.AddComponent<GlooWallDeployer>();
@@ -123,6 +142,11 @@ namespace TacticalBR.EditorTools
             SetObjectField(weaponSystem, "movementController", playerMove);
 
             SetObjectField(playerMove, "cameraPivot", camPivot.transform);
+            SetObjectField(playerCamCtrl, "yawBodyTransform", playerGo.transform);
+            SetObjectField(playerCamCtrl, "pitchCameraPivot", camPivot.transform);
+            SetObjectField(playerCamCtrl, "weaponSystem", weaponSystem);
+            SetObjectField(playerCamCtrl, "saveManager", saveManager);
+
             SetObjectField(glooDeployer, "shieldPrefab", glooPrefab);
             SetObjectField(glooDeployer, "aimTransform", camGo.transform);
             SetObjectField(glooDeployer, "lootInventory", lootSystem);
@@ -150,6 +174,10 @@ namespace TacticalBR.EditorTools
             SetObjectField(lootSystem, "gunsmithBuilder", gunsmith);
             SetObjectArrayField(lootSystem, "spawnPoints", spawnPoints);
 
+            // Drivable Vehicles (Jeep/SUV + Dirt Bike)
+            VehicleController jeep = CreateVehicle("Vehicle_JeepSUV", new Vector3(14f, 0.9f, 8f), new Vector3(2.2f, 1.4f, 4.2f), VehicleType.JeepSUV);
+            CreateVehicle("Vehicle_DirtBike", new Vector3(-14f, 0.8f, 8f), new Vector3(0.9f, 1.1f, 2.3f), VehicleType.DirtBike);
+
             // Cargo Plane Drop Controller
             GameObject planeGo = new GameObject("CargoPlane_Placeholder");
             planeGo.transform.position = new Vector3(-30f, 45f, 0f);
@@ -164,7 +192,7 @@ namespace TacticalBR.EditorTools
             SetFloatField(dropCtrl, "cruiseAltitude", 45f);
             SetFloatField(dropCtrl, "mapHalfSize", 45f);
 
-            // Bots + LOD Tick Scheduler (BotManager auto-registers player & bots with ZoneController)
+            // Bots + LOD Tick Scheduler
             BotAIStateMachine botTactical = CreateBot("Bot_Tactical", new Vector3(6f, 0.1f, 16f), BotDifficulty.Tactical, sampleWeapon, glooPrefab.gameObject);
             BotAIStateMachine botVeteran = CreateBot("Bot_Veteran", new Vector3(-7f, 0.1f, 20f), BotDifficulty.Veteran, sampleWeapon, glooPrefab.gameObject);
 
@@ -175,19 +203,46 @@ namespace TacticalBR.EditorTools
             SetObjectField(botManager, "zoneController", zoneController);
             SetObjectArrayField(botManager, "prePlacedBots", new Object[] { botTactical, botVeteran });
 
-            // EventSystem + Mobile HUD Canvas + VisualSoundIndicatorUI
+            // EventSystem + Mobile HUD Canvas + Sound Indicator + Vehicle HUD + Scorestreak HUD
             GameObject esGo = new GameObject("EventSystem");
             esGo.AddComponent<EventSystem>();
             esGo.AddComponent<StandaloneInputModule>();
 
-            BuildHudCanvas(saveManager, weaponSystem, playerMove, abilityController, scorestreakManager, playerGo.transform);
+            BuildHudCanvas(saveManager, weaponSystem, playerMove, playerCamCtrl, abilityController, scorestreakManager, jeep, playerGo.transform);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             RegisterSceneInBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log("[TacticalBR] Complete smoke-test scene built & registered in Build Settings: " + ScenePath);
+            Debug.Log("[TacticalBR] Polished smoke-test scene built & registered in Build Settings: " + ScenePath);
+        }
+
+        private static VehicleController CreateVehicle(string name, Vector3 pos, Vector3 scale, VehicleType type)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.position = pos;
+            go.transform.localScale = scale;
+            Rigidbody rb = go.AddComponent<Rigidbody>();
+            rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+
+            VehicleController vc = go.AddComponent<VehicleController>();
+            SerializedObject so = new SerializedObject(vc);
+            SerializedProperty prop = so.FindProperty("vehicleType");
+            if (prop != null) { prop.enumValueIndex = (int)type; so.ApplyModifiedPropertiesWithoutUndo(); }
+
+            GameObject seat = new GameObject("DriverSeat");
+            seat.transform.SetParent(go.transform, false);
+            seat.transform.localPosition = new Vector3(0f, 0.45f, 0.1f);
+            SetObjectField(vc, "driverSeat", seat.transform);
+
+            GameObject exhaust = new GameObject("ExhaustPoint");
+            exhaust.transform.SetParent(go.transform, false);
+            exhaust.transform.localPosition = new Vector3(0f, -0.25f, -0.55f);
+            SetObjectField(vc, "exhaustPoint", exhaust.transform);
+
+            return vc;
         }
 
         private static void ConfigureLightingAndEnvironment()
@@ -197,7 +252,7 @@ namespace TacticalBR.EditorTools
             sun.type = LightType.Directional;
             sun.intensity = 1.15f;
             sun.color = new Color(1.0f, 0.96f, 0.88f);
-            sun.shadows = LightShadows.Hard; // Low-end mobile friendly default
+            sun.shadows = LightShadows.Hard;
             sunGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -213,18 +268,17 @@ namespace TacticalBR.EditorTools
 
         private static void RegisterSceneInBuildSettings(string scenePath)
         {
-            EditorBuildSettings.scenes = new[]
-            {
-                new EditorBuildSettingsScene(scenePath, true)
-            };
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
         }
 
         private static void BuildHudCanvas(
             OfflineSaveManager saveManager,
             WeaponSystem weaponSystem,
             PlayerMovementController playerMove,
+            PlayerCameraController playerCamCtrl,
             AbilityController abilityController,
             ScorestreakManager scorestreakManager,
+            VehicleController defaultVehicle,
             Transform listenerTransform)
         {
             GameObject canvasGo = new GameObject("Canvas_HUD");
@@ -234,13 +288,13 @@ namespace TacticalBR.EditorTools
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f; // Balanced across 16:9 and 20:9 phones
+            scaler.matchWidthOrHeight = 0.5f;
             canvasGo.AddComponent<GraphicRaycaster>();
 
             HUDEditorController hudEditor = canvasGo.AddComponent<HUDEditorController>();
             RectTransform rootRect = canvasGo.GetComponent<RectTransform>();
 
-            // Directional Visual Sound Indicator Ring
+            // Directional Visual Sound Indicator Ring (Footsteps, Gunshots, Vehicles, Explosions)
             GameObject soundRingGo = new GameObject("VisualSoundIndicatorRing");
             soundRingGo.transform.SetParent(rootRect, false);
             RectTransform ringRt = soundRingGo.AddComponent<RectTransform>();
@@ -252,6 +306,7 @@ namespace TacticalBR.EditorTools
             SetObjectField(soundUi, "listenerTransform", listenerTransform);
             SetObjectField(soundUi, "indicatorRingRoot", ringRt);
 
+            // Draggable HUD Buttons
             HUDDraggableElement[] elements =
             {
                 CreateHudButton(rootRect, "Right_Fire_Btn", new Vector2(0.840f, 0.265f), new Vector2(130f, 130f), new Color(0.95f, 0.35f, 0.25f, 0.78f)),
@@ -270,23 +325,45 @@ namespace TacticalBR.EditorTools
                 SetObjectField(abilityController, "cooldownRingImage", skillRing);
             }
 
-            // Wire Scorestreak button tap directly to named void method (serializable UnityEvent)
+            // Scorestreak HUD Controller wired to named void method (UnityEvent safe)
             Button streakBtn = elements[5].gameObject.AddComponent<Button>();
             UnityEditor.Events.UnityEventTools.AddPersistentListener(streakBtn.onClick, scorestreakManager.TriggerUavFromUI);
+            ScorestreakHUDController streakHud = canvasGo.AddComponent<ScorestreakHUDController>();
+            SetObjectField(streakHud, "scorestreakManager", scorestreakManager);
+            SetObjectField(streakHud, "uavButton", streakBtn);
+
+            // Vehicle HUD Panel (hidden until player enters vehicle)
+            GameObject vehPanel = new GameObject("VehicleHUDPanel");
+            vehPanel.transform.SetParent(rootRect, false);
+            RectTransform vRt = vehPanel.AddComponent<RectTransform>();
+            vRt.anchorMin = new Vector2(0.5f, 0.16f);
+            vRt.anchorMax = new Vector2(0.5f, 0.16f);
+            vRt.sizeDelta = new Vector2(280f, 70f);
+            vehPanel.AddComponent<Image>().color = new Color(0.05f, 0.08f, 0.14f, 0.78f);
+
+            GameObject exitBtnGo = new GameObject("ExitVehicleBtn");
+            exitBtnGo.transform.SetParent(vehPanel.transform, false);
+            RectTransform eRt = exitBtnGo.AddComponent<RectTransform>();
+            eRt.sizeDelta = new Vector2(72f, 44f);
+            eRt.anchoredPosition = new Vector2(96f, 0f);
+            exitBtnGo.AddComponent<Image>().color = new Color(0.90f, 0.25f, 0.25f, 0.90f);
+            Button exitBtn = exitBtnGo.AddComponent<Button>();
+            vehPanel.SetActive(false);
+
+            VehicleHUDController vehHud = canvasGo.AddComponent<VehicleHUDController>();
+            SetObjectField(vehHud, "vehiclePanelRoot", vehPanel);
+            SetObjectField(vehHud, "exitButton", exitBtn);
+            SetObjectField(vehHud, "activeVehicle", defaultVehicle);
 
             SetObjectField(hudEditor, "canvasRoot", rootRect);
             SetObjectField(hudEditor, "saveManager", saveManager);
             SetObjectField(hudEditor, "weaponSystem", weaponSystem);
             SetObjectField(hudEditor, "movementController", playerMove);
+            SetObjectField(hudEditor, "cameraController", playerCamCtrl);
             SetObjectArrayField(hudEditor, "managedElements", elements);
         }
 
-        private static HUDDraggableElement CreateHudButton(
-            RectTransform parent,
-            string id,
-            Vector2 normPos,
-            Vector2 size,
-            Color color)
+        private static HUDDraggableElement CreateHudButton(RectTransform parent, string id, Vector2 normPos, Vector2 size, Color color)
         {
             GameObject go = new GameObject(id);
             go.transform.SetParent(parent, false);
@@ -295,9 +372,7 @@ namespace TacticalBR.EditorTools
             rt.anchorMax = normPos;
             rt.sizeDelta = size;
             rt.anchoredPosition = Vector2.zero;
-
-            Image img = go.AddComponent<Image>();
-            img.color = color;
+            go.AddComponent<Image>().color = color;
             go.AddComponent<CanvasGroup>();
             HUDDraggableElement draggable = go.AddComponent<HUDDraggableElement>();
             SetStringField(draggable, "elementId", id);
@@ -305,12 +380,7 @@ namespace TacticalBR.EditorTools
             return draggable;
         }
 
-        private static BotAIStateMachine CreateBot(
-            string botName,
-            Vector3 position,
-            BotDifficulty difficulty,
-            WeaponDataSO weapon,
-            GameObject glooPrefab)
+        private static BotAIStateMachine CreateBot(string botName, Vector3 position, BotDifficulty difficulty, WeaponDataSO weapon, GameObject glooPrefab)
         {
             GameObject botGo = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             botGo.name = botName;
@@ -326,7 +396,6 @@ namespace TacticalBR.EditorTools
             GunsmithBuilder gb = rig.AddComponent<GunsmithBuilder>();
             WeaponSystem ws = rig.AddComponent<WeaponSystem>();
             SetObjectField(gb, "baseWeapon", weapon);
-
             SetObjectField(ai, "weaponSystem", ws);
             SetObjectField(ai, "optionalGlooShieldPrefab", glooPrefab);
             return ai;
@@ -339,6 +408,19 @@ namespace TacticalBR.EditorTools
             go.transform.position = pos;
             go.transform.localScale = scale;
             go.isStatic = true;
+        }
+
+        private static Material CreateOrLoadShaderMaterial(string path, string shaderName, Color color)
+        {
+            Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null) return existing;
+
+            Shader shader = Shader.Find(shaderName) ?? Shader.Find("Sprites/Default");
+            if (shader == null) return null;
+            Material mat = new Material(shader);
+            mat.SetColor("_BaseColor", color);
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
         }
 
         private static WeaponDataSO CreateOrLoadSampleWeapon()
@@ -354,7 +436,7 @@ namespace TacticalBR.EditorTools
             return weapon;
         }
 
-        private static GlooWallSegment CreateOrLoadGlooPrefab()
+        private static GlooWallSegment CreateOrLoadGlooPrefab(Material glooMat)
         {
             GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(GlooPrefabPath);
             if (existing != null) return existing.GetComponent<GlooWallSegment>();
@@ -362,6 +444,8 @@ namespace TacticalBR.EditorTools
             GameObject temp = GameObject.CreatePrimitive(PrimitiveType.Cube);
             temp.name = "GlooWall_Sample";
             temp.transform.localScale = new Vector3(3.6f, 2.2f, 0.35f);
+            Renderer r = temp.GetComponent<Renderer>();
+            if (r != null && glooMat != null) r.sharedMaterial = glooMat;
             temp.AddComponent<GlooWallSegment>();
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(temp, GlooPrefabPath);
             Object.DestroyImmediate(temp);
@@ -420,11 +504,7 @@ namespace TacticalBR.EditorTools
         {
             SerializedObject so = new SerializedObject(target);
             SerializedProperty prop = so.FindProperty(fieldName);
-            if (prop != null)
-            {
-                prop.objectReferenceValue = value;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            if (prop != null) { prop.objectReferenceValue = value; so.ApplyModifiedPropertiesWithoutUndo(); }
         }
 
         private static void SetObjectArrayField(Object target, string fieldName, Object[] values)
@@ -444,33 +524,21 @@ namespace TacticalBR.EditorTools
         {
             SerializedObject so = new SerializedObject(target);
             SerializedProperty prop = so.FindProperty(fieldName);
-            if (prop != null)
-            {
-                prop.floatValue = value;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            if (prop != null) { prop.floatValue = value; so.ApplyModifiedPropertiesWithoutUndo(); }
         }
 
         private static void SetStringField(Object target, string fieldName, string value)
         {
             SerializedObject so = new SerializedObject(target);
             SerializedProperty prop = so.FindProperty(fieldName);
-            if (prop != null)
-            {
-                prop.stringValue = value;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            if (prop != null) { prop.stringValue = value; so.ApplyModifiedPropertiesWithoutUndo(); }
         }
 
         private static void SetVector2Field(Object target, string fieldName, Vector2 value)
         {
             SerializedObject so = new SerializedObject(target);
             SerializedProperty prop = so.FindProperty(fieldName);
-            if (prop != null)
-            {
-                prop.vector2Value = value;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            if (prop != null) { prop.vector2Value = value; so.ApplyModifiedPropertiesWithoutUndo(); }
         }
     }
 }

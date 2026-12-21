@@ -223,6 +223,7 @@ namespace TacticalBR.Tactical
 
         private void ExecuteAirstrikeImpact(Vector3 center)
         {
+            GameEvents.RaiseVfx(new VfxEvent(VfxType.Explosion, center, center, Vector3.up, 2.0f));
             GameEvents.RaiseSound(new SoundEvent(SoundType.Explosion, center, 160f, transform.root));
             OnAirstrikeDetonated?.Invoke(center);
 

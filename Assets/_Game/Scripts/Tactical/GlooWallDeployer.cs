@@ -123,7 +123,8 @@ namespace TacticalBR.Tactical
             if (segment == null) return false;
 
             segment.ActivateAt(position, rotation, shieldHealth);
-            GameEvents.RaiseSound(new SoundEvent(SoundType.Explosion, position, 24f, transform.root));
+            GameEvents.RaiseVfx(new VfxEvent(VfxType.GlooSpawn, position + Vector3.up * 0.6f, position, Vector3.up));
+            GameEvents.RaiseSound(new SoundEvent(SoundType.GlooDeploy, position, 26f, transform.root));
             OnShieldDeployed?.Invoke(segment);
             return true;
         }

@@ -17,7 +17,26 @@ namespace TacticalBR.Core
         SuppressedShot = 2,
         Vehicle = 3,
         Explosion = 4,
-        Reload = 5
+        Reload = 5,
+        EmptyClick = 6,
+        GlooDeploy = 7,
+        GlooShatter = 8,
+        TireScreech = 9,
+        UiClick = 10
+    }
+
+    public enum VfxType
+    {
+        MuzzleFlash = 0,
+        Tracer = 1,
+        ShellEject = 2,
+        ImpactSpark = 3,
+        HeadshotBurst = 4,
+        GlooSpawn = 5,
+        GlooHit = 6,
+        GlooShatter = 7,
+        Explosion = 8,
+        VehicleSmoke = 9
     }
 
     public readonly struct DamageInfo
@@ -58,13 +77,33 @@ namespace TacticalBR.Core
         public readonly Vector3 Origin;
         public readonly float Radius;
         public readonly Transform Source;
+        public readonly string Tag;
 
-        public SoundEvent(SoundType type, Vector3 origin, float radius, Transform source)
+        public SoundEvent(SoundType type, Vector3 origin, float radius, Transform source, string tag = "")
         {
             Type = type;
             Origin = origin;
             Radius = radius;
             Source = source;
+            Tag = tag ?? string.Empty;
+        }
+    }
+
+    public readonly struct VfxEvent
+    {
+        public readonly VfxType Type;
+        public readonly Vector3 StartPosition;
+        public readonly Vector3 EndPosition;
+        public readonly Vector3 Normal;
+        public readonly float Scale;
+
+        public VfxEvent(VfxType type, Vector3 startPosition, Vector3 endPosition, Vector3 normal, float scale = 1f)
+        {
+            Type = type;
+            StartPosition = startPosition;
+            EndPosition = endPosition;
+            Normal = normal;
+            Scale = scale;
         }
     }
 
@@ -78,11 +117,12 @@ namespace TacticalBR.Core
     }
 
     /// <summary>
-    /// Lightweight zero-allocation event hub connecting combat, AI, zone, drop plane, and audio/UI.
+    /// Lightweight zero-allocation event hub connecting combat, AI, VFX, vehicles, zone, drop plane, and audio/UI.
     /// </summary>
     public static class GameEvents
     {
         public static event Action<SoundEvent> OnSoundEmitted;
+        public static event Action<VfxEvent> OnVfxEmitted;
         public static event Action<Vector3, float, int> OnZoneUpdated;
         public static event Action<Transform, Transform, string> OnActorEliminated;
         public static event Action<IDamageable, DamageInfo> OnHitConfirmed;
@@ -92,6 +132,7 @@ namespace TacticalBR.Core
         private static void ResetStatics()
         {
             OnSoundEmitted = null;
+            OnVfxEmitted = null;
             OnZoneUpdated = null;
             OnActorEliminated = null;
             OnHitConfirmed = null;
@@ -99,6 +140,8 @@ namespace TacticalBR.Core
         }
 
         public static void RaiseSound(SoundEvent evt) => OnSoundEmitted?.Invoke(evt);
+
+        public static void RaiseVfx(VfxEvent evt) => OnVfxEmitted?.Invoke(evt);
 
         public static void RaiseZoneUpdated(Vector3 center, float currentRadius, int phaseIndex)
             => OnZoneUpdated?.Invoke(center, currentRadius, phaseIndex);

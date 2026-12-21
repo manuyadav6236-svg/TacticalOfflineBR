@@ -33,6 +33,7 @@ namespace TacticalBR.Audio
         [SerializeField] private Color footstepColor = new Color(1f, 0.92f, 0.35f, 0.9f);
         [SerializeField] private Color gunshotColor = new Color(1f, 0.24f, 0.20f, 0.95f);
         [SerializeField] private Color suppressedColor = new Color(0.35f, 0.85f, 1f, 0.8f);
+        [SerializeField] private Color vehicleColor = new Color(0.75f, 0.45f, 1f, 0.88f);
         [SerializeField] private Color explosionColor = new Color(1f, 0.45f, 0.05f, 1f);
 
         private ActiveMarker[] _markers;
@@ -93,7 +94,7 @@ namespace TacticalBR.Audio
         {
             if (listenerTransform == null || _markers == null) return;
             if (evt.Source != null && evt.Source.root == listenerTransform.root) return;
-            if (evt.Type == SoundType.Reload) return;
+            if (evt.Type == SoundType.Reload || evt.Type == SoundType.EmptyClick || evt.Type == SoundType.UiClick) return;
 
             float dist = Vector3.Distance(listenerTransform.position, evt.Origin);
             if (dist > Mathf.Min(maxDisplayDistance, Mathf.Max(evt.Radius, 15f))) return;
@@ -111,6 +112,7 @@ namespace TacticalBR.Audio
                 {
                     SoundType.Gunshot => gunshotColor,
                     SoundType.SuppressedShot => suppressedColor,
+                    SoundType.Vehicle or SoundType.TireScreech => vehicleColor,
                     SoundType.Explosion => explosionColor,
                     _ => footstepColor
                 };

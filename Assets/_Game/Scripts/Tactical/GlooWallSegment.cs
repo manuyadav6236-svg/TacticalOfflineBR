@@ -62,6 +62,7 @@ namespace TacticalBR.Tactical
 
             _currentHealth = Mathf.Max(0f, _currentHealth - info.Amount);
             UpdateVisualTint();
+            GameEvents.RaiseVfx(new VfxEvent(VfxType.GlooHit, info.HitPoint, info.HitPoint, info.HitNormal));
 
             if (_currentHealth <= 0f)
                 Deplete();
@@ -70,6 +71,8 @@ namespace TacticalBR.Tactical
         private void Deplete()
         {
             _isAlive = false;
+            GameEvents.RaiseVfx(new VfxEvent(VfxType.GlooShatter, transform.position + Vector3.up * 1.1f, transform.position, Vector3.up));
+            GameEvents.RaiseSound(new SoundEvent(SoundType.GlooShatter, transform.position, 28f, transform));
             gameObject.SetActive(false);
             OnSegmentDepleted?.Invoke(this);
         }

@@ -223,6 +223,7 @@ namespace TacticalBR.AI
             if (_vitals.CurrentHealth < _profile.healThresholdHp && _medkits > 0)
             {
                 if (_profile.canDeployGlooShield) DeployCoverShield();
+                SeekCoverAwayFromTarget();
                 _state = BotState.TakeCoverAndHeal;
                 _healTimer = 3.2f;
                 return;
@@ -339,6 +340,19 @@ namespace TacticalBR.AI
             towardThreat.y = 0f;
             Vector3 spawnPos = transform.position + towardThreat * 2.2f;
             Instantiate(optionalGlooShieldPrefab, spawnPos, Quaternion.LookRotation(towardThreat));
+            GameEvents.RaiseVfx(new VfxEvent(VfxType.GlooSpawn, spawnPos + Vector3.up * 0.6f, spawnPos, Vector3.up));
+            GameEvents.RaiseSound(new SoundEvent(SoundType.GlooDeploy, spawnPos, 24f, transform));
+        }
+
+        private void SeekCoverAwayFromTarget()
+        {
+            if (_currentTarget == null) return;
+            Vector3 away = (transform.position - _currentTarget.position).normalized;
+            away.y = 0f;
+            Vector3 lateral = Vector3.Cross(Vector3.up, away) * (Random.value < 0.5f ? -1f : 1f);
+            Vector3 desired = transform.position + (away * 6f) + (lateral * 4f);
+            if (NavMesh.SamplePosition(desired, out NavMeshHit hit, 10f, NavMesh.AllAreas))
+                _agent.SetDestination(hit.position);
         }
     }
 }

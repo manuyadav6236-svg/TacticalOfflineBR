@@ -1,64 +1,53 @@
-# TacticalOfflineBR — Complete Unity URP Project (Ready-to-Build)
+# TacticalOfflineBR — Full Unity URP Project + Live WebGL APK
 
-Zero-dependency offline 3D Tactical Battle Royale & Shooter starter project combining **Free Fire**, **BGMI**, and **Call of Duty: Mobile** mechanics.
-
----
-
-## 1. Complete Connected Scripts (24 C# Files)
-
-| File | Namespace | Purpose |
-| :--- | :--- | :--- |
-| `Core/CombatInterfaces.cs` | `TacticalBR.Core` | `IDamageable`, `DamageInfo`, `SoundEvent`, `GameEvents` |
-| `Core/WeaponDataTypes.cs` | `TacticalBR.Combat` | `WeaponDataSO`, `AttachmentDataSO`, `ComputedWeaponStats` |
-| `Player/PlayerVitals.cs` | `TacticalBR.Player` | `IDamageable`, Vest/Helmet Tier 1–3 durability |
-| `Player/PlayerMovementController.cs` | `TacticalBR.Player` | Sprint Lock, Slide-Cancel, Peek & Lean, footstep events, `SetSpeedMultiplier` |
-| `Combat/GunsmithBuilder.cs` | `TacticalBR.Combat` | 5-slot attachment stat builder + visual sockets |
-| `Combat/RecoilPatternSolver.cs` | `TacticalBR.Combat` | Deterministic spray curve, stance dampening, recovery |
-| `Combat/WeaponSystem.cs` | `TacticalBR.Combat` | Hybrid hitscan + bullet drop, reload cancel, bot fire hook |
-| `Loot/GroundLootItem.cs` | `TacticalBR.Loot` | World ground-loot pickup prefab component |
-| `Loot/LootSpawnerAndAutoPickup.cs` | `TacticalBR.Loot` | Tier-weighted spawns + zero-GC auto-pickup + manual list |
-| `Tactical/GlooWallSegment.cs` | `TacticalBR.Tactical` | `IDamageable` energy shield segment with damage tint & auto-expire |
-| `Tactical/GlooWallDeployer.cs` | `TacticalBR.Tactical` | Pooled Gloo Wall preview + instant deploy + ground snapping |
-| `Tactical/AbilityController.cs` | `TacticalBR.Tactical` | SpeedBoost / HealingAura / RadarScan + cooldown ring UI |
-| `Tactical/ScorestreakManager.cs` | `TacticalBR.Tactical` | Match cash economy → UAV Scan, Care Package, Precision Airstrike |
-| `Match/ZoneController.cs` | `TacticalBR.Match` | 5-phase shrinking Blue Zone + `GameEvents.OnZoneUpdated` + DPS |
-| `Match/PlaneDropController.cs` | `TacticalBR.Match` | Cargo plane route, skydive, parachute, movement handoff |
-| `AI/BotAIStateMachine.cs` | `TacticalBR.AI` | 4-tier FSM listening to sound + zone + `WeaponSystem` |
-| `AI/BotManager.cs` | `TacticalBR.AI` | Round-robin distance LOD tick scheduler for 50–100 bots + Zone registration |
-| `Audio/ProceduralAudioManager.cs` | `TacticalBR.Audio` | In-memory synthesized Gunshot, Gloo Wall, Reload, Footstep, Explosion, Hitmarker |
-| `Audio/VisualSoundIndicatorUI.cs` | `TacticalBR.Audio` | Radial directional HUD ticks for Footsteps, Gunshots & Explosions |
-| `Persistence/OfflineSaveManager.cs` | `TacticalBR.Persistence` | Atomic JSON save/load for HUD layouts & settings |
-| `UI/HUDDraggableElement.cs` | `TacticalBR.UI` | Draggable/resizable (`50–200%`)/alpha (`10–100%`) HUD element |
-| `UI/HUDEditorController.cs` | `TacticalBR.UI` | 2/3/4-Finger presets, safe-area layout, sliders, Reset/Save |
-| `_Game/Scripts/Editor/TacticalBRSceneBuilder.cs` | `TacticalBR.EditorTools` | 1-click builder for `SmokeTest_Arena.unity` (auto-wires all systems) |
-| `Assets/Editor/BuildAndroidAPK.cs` | `TacticalBR.EditorTools` | Headless/Menu Android APK builder (IL2CPP / ARM64 / OpenGLES3) |
+Zero-dependency offline 3D Tactical Battle Royale & Shooter combining **Free Fire**, **BGMI**, and **Call of Duty: Mobile** mechanics.
 
 ---
 
-## 2. Cloud Android APK Build (Bina PC ke — GitHub Actions)
+## 1. Complete Connected Scripts (30 C# Files + 2 Custom Shaders)
 
-This repository includes `.github/workflows/build-apk.yml` using **GameCI (`game-ci/unity-builder@v4`)**.
+### Core & Optimization
+- `Core/CombatInterfaces.cs` — `IDamageable`, `DamageInfo`, `SoundEvent`, `VfxEvent`, `GameEvents`
+- `Core/WeaponDataTypes.cs` — `WeaponDataSO`, `AttachmentDataSO`, `ComputedWeaponStats` (**25m** hitscan-to-projectile drop-off)
+- `Core/MobilePerformanceOptimizer.cs` — `Smooth → Ultra` presets, dynamic LOD bias, shadow distance, texture mipmap limit & FPS auto-scaler
 
-1. **Create a new GitHub repo** and push the **contents of `TacticalOfflineBR/`** to `main` (so `Assets/`, `Packages/`, `ProjectSettings/`, and `.github/` are at the repo root).
-2. **Add Unity License Secrets** (`GitHub Repo → Settings → Secrets and variables → Actions`):
-   - `UNITY_EMAIL` — your Unity ID email.
-   - `UNITY_PASSWORD` — your Unity ID password.
-   - `UNITY_LICENSE` — contents of your free Unity Personal `.ulf` license file (generated via GameCI's activation workflow or Unity Hub on any machine once).
-3. **Trigger the build:** Push to `main` or open **Actions → Build Android APK (Unity Cloud) → Run workflow**.
-4. **Download APK:** When the workflow completes, open the run → **Artifacts → `TacticalOfflineBR-Android-APK`** → download & install `.apk` directly on your Android phone!
+### Player, Combat & Tactical
+- `Player/PlayerVitals.cs` — `IDamageable`, Vest/Helmet Tier 1–3 durability
+- `Player/PlayerMovementController.cs` — Sprint Lock, Slide-Cancel, Peek & Lean, footstep events, `SetSpeedMultiplier`
+- `Player/PlayerCameraController.cs` — Touch look, gyroscope toggle, recoil kick, sensitivity sync from `OfflineSaveManager`
+- `Combat/GunsmithBuilder.cs` — 5-slot attachment stat builder + visual sockets
+- `Combat/RecoilPatternSolver.cs` — Deterministic spray curve, stance dampening, recovery
+- `Combat/WeaponSystem.cs` — Hybrid hitscan/projectile, muzzle flash/tracer/shell VFX, weapon-class sounds, empty click, bot hook
+- `Tactical/GlooWallSegment.cs` — `IDamageable` energy shield segment (spawn/hit/shatter VFX & audio)
+- `Tactical/GlooWallDeployer.cs` — Pooled Gloo Wall preview + instant deploy + ground snapping
+- `Tactical/AbilityController.cs` — SpeedBoost / HealingAura / RadarScan + cooldown ring UI
+- `Tactical/ScorestreakManager.cs` — Match cash economy → UAV Scan, Care Package, Precision Airstrike
 
-*Build settings baked into `BuildAndroidAPK.cs`:*
-- **Backend:** IL2CPP · **Arch:** ARM64 · **Min SDK:** API 24
-- **Graphics API:** OpenGLES3 (best stability on budget GPUs)
-- **Orientation:** Landscape Left/Right only
-- **Auto-scene safety:** Automatically invokes `TacticalBRSceneBuilder.BuildSmokeTestScene()` on fresh CI checkouts if `SmokeTest_Arena.unity` hasn't been committed yet!
+### Vehicles, Loot, AI & Match Loop
+- `Vehicles/VehicleController.cs` — Drivable **Jeep/SUV** & **Dirt Bike**, raycast suspension, handbrake drift, fuel, destructible tires, Enter/Exit control handoff, 0 HP explosion splash damage
+- `Loot/GroundLootItem.cs` & `Loot/LootSpawnerAndAutoPickup.cs` — Tier-weighted loot + zero-GC auto-pickup
+- `Match/ZoneController.cs` & `Match/PlaneDropController.cs` — 5-phase Blue Zone + Cargo Plane drop
+- `AI/BotAIStateMachine.cs` — 4-tier FSM with cover-seeking retreat, Gloo Wall shield, sound/zone reaction
+- `AI/BotManager.cs` — Round-robin LOD tick scheduler for 50–100 bots + Zone registration
+
+### VFX, Shaders & Audio (Zero External Assets Required)
+- `VFX/ProceduralVFXManager.cs` — Pooled `LineRenderer` tracers & `ParticleSystem` bursts (muzzle, shell, sparks, headshot, Gloo spawn/hit/shatter, exhaust smoke, explosion)
+- `Shaders/BlueZoneForcefield.shader` — Lightweight pulsing grid forcefield shader
+- `Shaders/GlooEnergyShield.shader` — Translucent Fresnel energy shield shader
+- `Audio/ProceduralAudioManager.cs` — `AudioMixerGroup`-ready synthesized weapon classes (AR/SMG/Sniper/Shotgun/Suppressed), empty click, vehicle engine loop, tire screech, Blue Zone hum, Gloo deploy/shatter, hitmarker/headshot, kill chime, UI click
+- `Audio/VisualSoundIndicatorUI.cs` — Directional HUD arcs for footsteps, gunshots, suppressed shots, vehicles, explosions
+
+### UI, Persistence & Editor Builders
+- `Persistence/OfflineSaveManager.cs` — Atomic JSON save/load for HUD layouts & settings
+- `UI/HUDDraggableElement.cs` & `UI/HUDEditorController.cs` — 2/3/4-Finger presets, sliders, sensitivity linked to `PlayerCameraController`
+- `UI/VehicleHUDController.cs` — Speed (km/h), HP, Fuel, Tires & Exit button
+- `UI/ScorestreakHUDController.cs` — Cash readout, UAV / Care Package / Airstrike buttons + warning callout banner
+- `_Game/Scripts/Editor/TacticalBRSceneBuilder.cs` — 1-click builder wiring **every system, shader material, lighting, camera & mobile HUD**
+- `Assets/Editor/BuildAndroidAPK.cs` — Headless/Menu Unity Android APK builder (IL2CPP / ARM64 / OpenGLES3)
 
 ---
 
-## 3. Optional PC/Mac Unity Editor Steps
+## 2. Two APK Build Pipelines Included
 
-1. Open `TacticalOfflineBR/` via **Unity Hub → Add → Add project from disk** (`2022.3.42f1` LTS or Unity 6 LTS).
-2. Click **`Tools → TacticalBR → Build Smoke-Test Scene`** (auto-creates lighting, camera, Mobile Canvas Scaler, Loot, Player, Bots, Blue Zone, Scorestreaks, Procedural Audio, Visual Sound Indicator & HUD Editor).
-3. Bake NavMesh (`Window → AI → Navigation → Bake`) and press **Play** (or run **`Tools → TacticalBR → Build Android APK`**).
-
-> **Compile safety:** Zero external packages required (`TMP`, `Cinemachine`, `Addressables`, `InputSystem`, `Newtonsoft` not needed).
+1. **Instant Playable 3D WebGL APK (NO Unity license needed):** `.github/workflows/build-web-apk.yml` packages `WebPlayable/index.html` inside `AndroidWebAPK/` (downloadable straight from Actions artifacts).
+2. **Full Unity URP C# APK (Cloud GameCI):** `.github/workflows/build-apk.yml` builds `Assets/` via `game-ci/unity-builder@v4` once you add `UNITY_LICENSE`, `UNITY_EMAIL`, and `UNITY_PASSWORD` secrets under **Settings → Secrets and variables → Actions**.
